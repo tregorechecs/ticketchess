@@ -189,7 +189,8 @@ public final class PaymentMustacheEnricher {
         putIfPresent(row, "eventName", display.getEventName());
         putIfPresent(row, "eventLink", display.getEventLink());
         if (display.getAmountCents() != null) {
-            row.put("amountEuros", display.getAmountCents() / 100.0);
+            row.put("hasAmountCents", true);
+            row.put("amountCents", display.getAmountCents());
         }
         if (display.getStatus() != null && !display.getStatus().isBlank()) {
             row.put("statusMessageKey", "playerStatus." + display.getStatus());
@@ -207,7 +208,8 @@ public final class PaymentMustacheEnricher {
         putIfPresent(row, "editLink", display.getEditLink());
         putIfPresent(row, "memberName", display.getMemberName());
         if (display.getAmountCents() != null) {
-            row.put("amountEuros", display.getAmountCents() / 100.0);
+            row.put("hasAmountCents", true);
+            row.put("amountCents", display.getAmountCents());
         }
         if (display.getStatus() != null && !display.getStatus().isBlank()) {
             row.put("statusMessageKey", "clubRegister.membershipStatus." + display.getStatus());

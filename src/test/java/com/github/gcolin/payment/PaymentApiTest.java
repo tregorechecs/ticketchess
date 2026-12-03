@@ -362,7 +362,7 @@ class PaymentApiTest extends ApiTestBase {
 
             WebApplicationException ex = assertThrows(
                     WebApplicationException.class,
-                    () -> api.save(5, "false", "u@test.com", null, null, "false", "PENDING", "CARD", 10.0, "", "", List.of("x"), null, null));
+                    () -> api.save(5, "false", "u@test.com", null, null, "false", "PENDING", "CARD", 1000L, "", "", List.of("x"), null, null));
 
             assertEquals(400, ex.getResponse().getStatus());
         }
@@ -412,7 +412,7 @@ class PaymentApiTest extends ApiTestBase {
                     "false",
                     "PAID",
                     "CARD",
-                    35.0,
+                    3500L,
                     "sess_10",
                     "pi_10",
                     List.of("21"),
@@ -467,7 +467,7 @@ class PaymentApiTest extends ApiTestBase {
             RequestContext.require().setUriInfo(mockUriInfo(URI.create("http://localhost:8080/payment/11/edit")));
 
             Response response = api.save(
-                    11, "false", "user@test.com", null, null, "false", "PAID", "CARD", 40.0, "sess_11", "pi_11", null, null, List.of("55"));
+                    11, "false", "user@test.com", null, null, "false", "PAID", "CARD", 4000L, "sess_11", "pi_11", null, null, List.of("55"));
 
             assertEquals(303, response.getStatus());
             assertEquals(URI.create("http://localhost:8080/payment/11/edit"), response.getLocation());
@@ -561,7 +561,7 @@ class PaymentApiTest extends ApiTestBase {
                     "true",
                     "PAID",
                     "CHEQUE",
-                    50.0,
+                    5000L,
                     "",
                     "",
                     null,
@@ -590,7 +590,7 @@ class PaymentApiTest extends ApiTestBase {
                         "true",
                         "PAID",
                         "CHEQUE",
-                        50.0,
+                        5000L,
                         "",
                         "",
                         null,

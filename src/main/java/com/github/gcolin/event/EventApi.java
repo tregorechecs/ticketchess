@@ -505,6 +505,23 @@ public class EventApi {
             AppContext.get().caches().getAllEvents().put(cacheKey, eventsCache);
         }
 
+        if (group == null
+                && EventStatus.ACTIVE.name().equals(statusString)
+                && (eventsCache.events == null || eventsCache.events.isEmpty())) {
+            SeasonScope scope = RequestContext.require().clubSeasonFilter().resolve(seasonId);
+            EventGroup redirectGroup = findFirstGroupWithOpenTournaments(scope);
+            if (redirectGroup != null) {
+                var builder = RequestContext.require().uriInfo().getBaseUriBuilder()
+                        .path("event")
+                        .path(redirectGroup.getShortname())
+                        .queryParam("status", statusString);
+                if (seasonId != null) {
+                    builder.queryParam("seasonId", seasonId);
+                }
+                throw new WebApplicationException(Response.seeOther(builder.build()).build());
+            }
+        }
+
         Map<String, Object> model = new HashMap<String, Object>();
         model.put("page", "events");
         model.put("titleKey", "events.title");
@@ -519,6 +536,20 @@ public class EventApi {
             model.put("filterUrl", "/event");
         }
         return new MustacheHtml(model, "event/events.mustache");
+    }
+
+    /** First event group (name order) that has at least one event with the given season scope and ACTIVE status. */
+    private EventGroup findFirstGroupWithOpenTournaments(SeasonScope scope) {
+        List<EventGroup> groups = new ArrayList<>(RequestContext.require().eventGroupDao().all());
+        groups.sort(Comparator.comparing(EventGroup::getName, Comparator.nullsLast(String::compareTo)));
+        for (EventGroup eventGroup : groups) {
+            List<Event> openEvents =
+                    RequestContext.require().eventDao().findByStatus(EventStatus.ACTIVE, eventGroup, scope);
+            if (openEvents != null && !openEvents.isEmpty()) {
+                return eventGroup;
+            }
+        }
+        return null;
     }
 
     @GET

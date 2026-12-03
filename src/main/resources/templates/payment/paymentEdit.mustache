@@ -75,12 +75,12 @@
           </div>
 
           <div class="mb-3">
-            <label class="form-label">{{#i18n}}payment.amount{{/i18n}}</label>
+            <label class="form-label">{{#i18n}}payment.amountCents{{/i18n}}</label>
             {{#donationMode}}
-              <input type="number" id="amount" name="amount" value="{{payment.amount}}" step="0.01" min="0.01" class="form-control" required>
+              <input type="number" id="amountCents" name="amountCents" value="{{payment.amountCents}}" min="1" step="1" class="form-control" required>
             {{/donationMode}}
             {{^donationMode}}
-              <input type="number" id="amount" name="amount" value="{{payment.amount}}" step="0.01" min="0" class="form-control" required>
+              <input type="number" id="amountCents" name="amountCents" value="{{payment.amountCents}}" min="0" step="1" class="form-control" required>
             {{/donationMode}}
           </div>
 
@@ -97,7 +97,7 @@
 
             <div class="mb-3">
               <label class="form-label">{{#i18n}}payment.associatedSubscription{{/i18n}}</label>
-              <div id="subscriptionIdsContainer" class="d-flex flex-column gap-2">
+              <div id="subscriptionIdsContainer" class="d-flex flex-column gap-2" data-placeholder="{{#i18n}}placeholder.subscriptionId{{/i18n}}" data-remove-label="{{#i18n}}action.remove{{/i18n}}">
                 {{#hasSubscriptionDisplays}}
                   {{#subscriptionDisplays}}
                     <div class="input-group">
@@ -131,7 +131,7 @@
 
             <div class="mb-3">
               <label class="form-label">{{#i18n}}payment.associatedSubscriptionOption{{/i18n}}</label>
-              <div id="optionIdsContainer" class="d-flex flex-column gap-2">
+              <div id="optionIdsContainer" class="d-flex flex-column gap-2" data-placeholder="{{#i18n}}placeholder.optionId{{/i18n}}" data-remove-label="{{#i18n}}action.remove{{/i18n}}">
                 {{#hasOptionDisplays}}
                   {{#optionDisplays}}
                     <div class="input-group">
@@ -143,7 +143,7 @@
                     </div>
                     <div class="form-text mt-1 mb-2">
                       {{#description}}{{description}}{{/description}}
-                      {{#amountEuros}} — {{amountEuros}} €{{/amountEuros}}
+                      {{#hasAmountCents}} — {{amountCents}}{{/hasAmountCents}}
                       {{#statusMessageKey}} ({{#i18n}}{{statusMessageKey}}{{/i18n}}){{/statusMessageKey}}
                       {{#hasPlayerOrEventName}}
                         <br>
@@ -169,20 +169,22 @@
 
             <div class="mb-3">
               <label class="form-label">{{#i18n}}payment.associatedMembership{{/i18n}}</label>
-              <div id="membershipIdsContainer" class="d-flex flex-column gap-2">
+              <div id="membershipIdsContainer" class="d-flex flex-column gap-2" data-placeholder="{{#i18n}}placeholder.membershipId{{/i18n}}" data-remove-label="{{#i18n}}action.remove{{/i18n}}">
                 {{#hasMembershipDisplays}}
                   {{#membershipDisplays}}
-                    <div class="input-group">
-                      <input type="number" name="membershipIds" value="{{membershipId}}" min="1" step="1" class="form-control" placeholder="{{#i18n}}placeholder.membershipId{{/i18n}}">
-                      {{#editLink}}
-                        <a class="btn btn-outline-primary" href="{{contextPath}}{{editLink}}">Voir</a>
-                      {{/editLink}}
-                      <button type="button" class="btn  btn-secondary" onclick="removeMembershipInput(this)">{{#i18n}}action.remove{{/i18n}}</button>
-                    </div>
-                    <div class="form-text mt-1 mb-2">
-                      {{#memberName}}{{memberName}}{{/memberName}}
-                      {{#amountEuros}} — {{amountEuros}} €{{/amountEuros}}
-                      {{#statusMessageKey}} ({{#i18n}}{{statusMessageKey}}{{/i18n}}){{/statusMessageKey}}
+                    <div class="js-id-block">
+                      <div class="input-group">
+                        <input type="number" name="membershipIds" value="{{membershipId}}" min="1" step="1" class="form-control" placeholder="{{#i18n}}placeholder.membershipId{{/i18n}}">
+                        {{#editLink}}
+                          <a class="btn btn-outline-primary" href="{{contextPath}}{{editLink}}">Voir</a>
+                        {{/editLink}}
+                        <button type="button" class="btn  btn-secondary" onclick="removeMembershipInput(this)">{{#i18n}}action.remove{{/i18n}}</button>
+                      </div>
+                      <div class="form-text mt-1 mb-2">
+                        {{#memberName}}{{memberName}}{{/memberName}}
+                        {{#hasAmountCents}} — {{amountCents}}{{/hasAmountCents}}
+                        {{#statusMessageKey}} ({{#i18n}}{{statusMessageKey}}{{/i18n}}){{/statusMessageKey}}
+                      </div>
                     </div>
                   {{/membershipDisplays}}
                 {{/hasMembershipDisplays}}
@@ -232,47 +234,56 @@
     </main>
     {{> platform/footer}}
     <script type="text/javascript">
-      function addSubscriptionInput() {
-        const container = document.getElementById('subscriptionIdsContainer');
+      function appendIdInput(containerId, inputName, removeHandlerName) {
+        const container = document.getElementById(containerId);
         if (!container) return;
         const line = document.createElement('div');
         line.className = 'input-group';
-        line.innerHTML =
-          '<input type="number" name="subscriptionIds" min="1" step="1" class="form-control" placeholder="{{#i18n}}placeholder.subscriptionId{{/i18n}}">'
-          + '<button type="button" class="btn  btn-secondary" onclick="removeSubscriptionInput(this)">{{#i18n}}action.remove{{/i18n}}</button>';
-        const input = line.querySelector('input');
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.name = inputName;
+        input.min = '1';
+        input.step = '1';
+        input.className = 'form-control';
+        input.placeholder = container.getAttribute('data-placeholder') || '';
         input.value = '';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-secondary';
+        button.textContent = container.getAttribute('data-remove-label') || 'Remove';
+        button.setAttribute('onclick', removeHandlerName + '(this)');
+        line.appendChild(input);
+        line.appendChild(button);
         container.appendChild(line);
+      }
+
+      function addSubscriptionInput() {
+        appendIdInput('subscriptionIdsContainer', 'subscriptionIds', 'removeSubscriptionInput');
       }
 
       function removeSubscriptionInput(button) {
         const container = document.getElementById('subscriptionIdsContainer');
-        if (container.children.length === 1) {
-          const input = container.querySelector('input[name="subscriptionIds"]');
+        const group = button.closest('.input-group');
+        if (!container || !group) return;
+        if (container.querySelectorAll('input[name="subscriptionIds"]').length === 1) {
+          const input = group.querySelector('input[name="subscriptionIds"]');
           if (input) {
             input.value = '';
           }
           return;
         }
-        button.closest('.input-group').remove();
+        const block = button.closest('.js-id-block');
+        (block || group).remove();
       }
 
       function addOptionInput() {
-        const container = document.getElementById('optionIdsContainer');
-        if (!container) return;
-        const line = document.createElement('div');
-        line.className = 'input-group';
-        line.innerHTML =
-          '<input type="number" name="optionIds" min="1" step="1" class="form-control" placeholder="{{#i18n}}placeholder.optionId{{/i18n}}">'
-          + '<button type="button" class="btn  btn-secondary" onclick="removeOptionInput(this)">{{#i18n}}action.remove{{/i18n}}</button>';
-        const input = line.querySelector('input');
-        input.value = '';
-        container.appendChild(line);
+        appendIdInput('optionIdsContainer', 'optionIds', 'removeOptionInput');
       }
 
       function removeOptionInput(button) {
         const container = document.getElementById('optionIdsContainer');
         const group = button.closest('.input-group');
+        if (!container || !group) return;
         if (container.querySelectorAll('input[name="optionIds"]').length === 1) {
           const input = group.querySelector('input[name="optionIds"]');
           if (input) {
@@ -280,33 +291,33 @@
           }
           return;
         }
-        group.remove();
+        const block = button.closest('.js-id-block');
+        (block || group).remove();
       }
 
       function addMembershipInput() {
-        const container = document.getElementById('membershipIdsContainer');
-        if (!container) return;
-        const line = document.createElement('div');
-        line.className = 'input-group';
-        line.innerHTML =
-          '<input type="number" name="membershipIds" min="1" step="1" class="form-control" placeholder="{{#i18n}}placeholder.membershipId{{/i18n}}">'
-          + '<button type="button" class="btn  btn-secondary" onclick="removeMembershipInput(this)">{{#i18n}}action.remove{{/i18n}}</button>';
-        const input = line.querySelector('input');
-        input.value = '';
-        container.appendChild(line);
+        appendIdInput('membershipIdsContainer', 'membershipIds', 'removeMembershipInput');
       }
 
       function removeMembershipInput(button) {
         const container = document.getElementById('membershipIdsContainer');
         const group = button.closest('.input-group');
+        if (!container || !group) return;
         if (container.querySelectorAll('input[name="membershipIds"]').length === 1) {
           const input = group.querySelector('input[name="membershipIds"]');
           if (input) {
             input.value = '';
           }
+          const text = group.parentElement && group.parentElement.classList.contains('js-id-block')
+            ? group.parentElement.querySelector('.form-text')
+            : null;
+          if (text) {
+            text.textContent = '';
+          }
           return;
         }
-        group.remove();
+        const block = button.closest('.js-id-block');
+        (block || group).remove();
       }
 
       function removeAndSubmit() {

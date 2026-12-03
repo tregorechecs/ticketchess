@@ -45,8 +45,28 @@
               <input id="membership_birthdate" type="date" name="birthDate" class="form-control" value="{{membership.birthDate}}">
             </div>
             <div class="col-12 col-md-6">
+              <label for="membership_phone" class="form-label">{{#i18n}}label.phone{{/i18n}}</label>
+              <input id="membership_phone" type="tel" name="phone" class="form-control" value="{{membership.phone}}" autocomplete="tel">
+            </div>
+            <div class="col-12 col-md-6">
+              <label for="membership_phone2" class="form-label">{{#i18n}}label.phone2{{/i18n}}</label>
+              <input id="membership_phone2" type="tel" name="phone2" class="form-control" value="{{membership.phone2}}" autocomplete="tel">
+            </div>
+            <div class="col-12 col-md-6">
+              <label for="membership_email2" class="form-label">{{#i18n}}label.email2{{/i18n}}</label>
+              <input id="membership_email2" type="email" name="email2" class="form-control" value="{{membership.email2}}" autocomplete="email">
+            </div>
+            <div class="col-12 col-md-6">
+              <label for="membership_commune" class="form-label">{{#i18n}}label.communeDuDomicile{{/i18n}}</label>
+              <input id="membership_commune" type="text" name="communeDuDomicile" class="form-control" value="{{membership.communeDuDomicile}}" required autocomplete="address-level2">
+            </div>
+            <div class="col-12 col-md-6">
               <label for="membership_amount" class="form-label">{{#i18n}}admin.membership.amountCents{{/i18n}}</label>
               <input id="membership_amount" type="number" name="amountCents" class="form-control" min="0" value="{{membership.amountCents}}" required>
+            </div>
+            <div class="col-12 col-md-6">
+              <label for="membership_reduction" class="form-label">{{#i18n}}admin.membership.reductionCents{{/i18n}}</label>
+              <input id="membership_reduction" type="number" name="reductionCents" class="form-control" min="0" value="{{membership.reductionCents}}">
             </div>
             <div class="col-12 col-md-6">
               <label for="membership_status" class="form-label">{{#i18n}}label.status{{/i18n}}</label>

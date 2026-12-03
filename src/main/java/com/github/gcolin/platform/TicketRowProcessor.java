@@ -29,6 +29,7 @@ public final class TicketRowProcessor extends BasicRowProcessor {
             Map.entry("payername", "payerName"),
             Map.entry("payeraddress", "payerAddress"),
             Map.entry("amountcents", "amountCents"),
+            Map.entry("reductioncents", "reductionCents"),
             Map.entry("pricecents", "priceCents"),
             Map.entry("youngprice", "youngPrice"),
             Map.entry("youngpricecents", "youngPriceCents"),

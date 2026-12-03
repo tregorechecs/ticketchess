@@ -67,7 +67,34 @@ public class PersistenceService {
         foldOrganisationColumnsIntoSettingsJson();
         dropOrganisationSlugColumn();
         normalizeOrganisationSettingsAliases();
+        ensureMembershipPhoneColumn();
+        ensureMembershipContactColumns();
+        ensureMembershipReductionColumn();
         //backfillMembershipSeasonIdsAfterBootstrap();
+    }
+
+    private void ensureMembershipReductionColumn() {
+        try (Connection connection = dataSource.getConnection()) {
+            applyMembershipReductionColumn(connection);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to ensure membership.reductioncents column", e);
+        }
+    }
+
+    private void ensureMembershipPhoneColumn() {
+        try (Connection connection = dataSource.getConnection()) {
+            applyMembershipPhoneColumn(connection);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to ensure membership.phone column", e);
+        }
+    }
+
+    private void ensureMembershipContactColumns() {
+        try (Connection connection = dataSource.getConnection()) {
+            applyMembershipContactColumns(connection);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to ensure membership contact columns", e);
+        }
     }
 
     /** Maps legacy permission / EVENT_ADMIN grants to RoleCode values and realigns the role check. */
@@ -836,6 +863,9 @@ public class PersistenceService {
             applyMembershipLicenseTypeColumn(connection);
             applyMembershipSeasonColumns(connection);
             applyMembershipPaymentColumn(connection);
+            applyMembershipPhoneColumn(connection);
+            applyMembershipContactColumns(connection);
+            applyMembershipReductionColumn(connection);
             applyPaymentDonationColumns(connection);
             migratePermissionsToRoles(connection);
             if (isH2()) {
@@ -1072,6 +1102,81 @@ public class PersistenceService {
             }
         }
         logger.info("Ensured membership.payment_id column exists");
+    }
+
+    private void applyMembershipPhoneColumn(Connection connection) throws SQLException {
+        if (!tableExists(connection, "membership") || columnExists(connection, "membership", "phone")) {
+            return;
+        }
+        try (Statement st = connection.createStatement()) {
+            if (isH2()) {
+                st.execute("ALTER TABLE membership ADD COLUMN phone VARCHAR(64)");
+            } else {
+                st.execute("ALTER TABLE membership ADD COLUMN IF NOT EXISTS phone VARCHAR(64)");
+            }
+        }
+        tableColumnsCache.remove("membership");
+        logger.info("Ensured membership.phone column exists");
+    }
+
+    private void applyMembershipReductionColumn(Connection connection) throws SQLException {
+        if (!tableExists(connection, "membership")) {
+            return;
+        }
+        if (columnExists(connection, "membership", "reductioncents")) {
+            return;
+        }
+        try (Statement st = connection.createStatement()) {
+            if (isH2()) {
+                st.execute("ALTER TABLE membership ADD COLUMN reductioncents INTEGER DEFAULT 0 NOT NULL");
+            } else {
+                st.execute(
+                        "ALTER TABLE membership ADD COLUMN IF NOT EXISTS reductioncents INTEGER NOT NULL DEFAULT 0");
+            }
+        }
+        tableColumnsCache.remove("membership");
+        logger.info("Ensured membership.reductioncents column exists");
+    }
+
+    private void applyMembershipContactColumns(Connection connection) throws SQLException {
+        if (!tableExists(connection, "membership")) {
+            return;
+        }
+        boolean added = false;
+        if (!columnExists(connection, "membership", "phone2")) {
+            try (Statement st = connection.createStatement()) {
+                if (isH2()) {
+                    st.execute("ALTER TABLE membership ADD COLUMN phone2 VARCHAR(64)");
+                } else {
+                    st.execute("ALTER TABLE membership ADD COLUMN IF NOT EXISTS phone2 VARCHAR(64)");
+                }
+            }
+            added = true;
+        }
+        if (!columnExists(connection, "membership", "email2")) {
+            try (Statement st = connection.createStatement()) {
+                if (isH2()) {
+                    st.execute("ALTER TABLE membership ADD COLUMN email2 VARCHAR(255)");
+                } else {
+                    st.execute("ALTER TABLE membership ADD COLUMN IF NOT EXISTS email2 VARCHAR(255)");
+                }
+            }
+            added = true;
+        }
+        if (!columnExists(connection, "membership", "commune_du_domicile")) {
+            try (Statement st = connection.createStatement()) {
+                if (isH2()) {
+                    st.execute("ALTER TABLE membership ADD COLUMN commune_du_domicile VARCHAR(255)");
+                } else {
+                    st.execute("ALTER TABLE membership ADD COLUMN IF NOT EXISTS commune_du_domicile VARCHAR(255)");
+                }
+            }
+            added = true;
+        }
+        if (added) {
+            tableColumnsCache.remove("membership");
+            logger.info("Ensured membership contact columns exist");
+        }
     }
 
     private void applyPaymentDonationColumns(Connection connection) throws SQLException {

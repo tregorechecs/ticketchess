@@ -96,11 +96,11 @@ public class DebtService {
     }
 
     public double calculateMembershipDebt(String email, SeasonScope scope) {
-        double out = 0;
+        long cents = 0;
         for (Membership membership : membershipDao.findApprovedUnpaidByUser(email, scope)) {
-            out += membership.getAmountCents() / 100d;
+            cents += membership.getAmountCents();
         }
-        return out;
+        return ServiceUtils.toEuros(cents);
     }
 
     public Payment createPayment(String email, double amount) {
@@ -270,9 +270,10 @@ public class DebtService {
             if (membership.getStatus() != MembershipStatus.APPROVED) {
                 continue;
             }
-            double membershipPrice = membership.getAmountCents() / 100d;
-            if (amount >= membershipPrice) {
-                amount -= membershipPrice;
+            long membershipPriceCents = membership.getAmountCents();
+            double membershipPrice = ServiceUtils.toEuros(membershipPriceCents);
+            if (ServiceUtils.toCents(amount) >= membershipPriceCents) {
+                amount = ServiceUtils.toEuros(ServiceUtils.toCents(amount) - membershipPriceCents);
                 membership.setStatus(MembershipStatus.PAID);
                 membershipDao.merge(membership);
                 logger.info(

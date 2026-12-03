@@ -2,6 +2,7 @@ package com.github.gcolin.membership;
 
 import com.github.gcolin.auth.RequireRole;
 import com.github.gcolin.platform.RequestContext;
+import com.github.gcolin.platform.ServiceUtils;
 import com.github.gcolin.membership.License;
 import com.github.gcolin.membership.LicensePrice;
 import com.github.gcolin.membership.MembershipOptionAccessRule;
@@ -158,8 +159,7 @@ public class LicenseAdminApi {
                     .build();
         }
 
-        // Convert euros to cents (multiply by 100 and round)
-        Integer priceCents = Math.round(Float.parseFloat(priceEuros) * 100);
+        Integer priceCents = ServiceUtils.eurosStringToCents(priceEuros);
 
         LicensePrice price;
         License license = RequestContext.require().licenseDao().find(licenseId);

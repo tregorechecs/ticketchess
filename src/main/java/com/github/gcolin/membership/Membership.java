@@ -22,11 +22,21 @@ public class Membership extends TimedEntity {
 
     private String birthDate;
 
+    private String phone;
+
+    private String phone2;
+
+    private String email2;
+
+    private String communeDuDomicile;
+
     private int clubRef;
 
     private MembershipStatus status;
 
     private int amountCents;
+
+    private int reductionCents;
 
     private String licenseType;
 
@@ -107,6 +117,38 @@ public class Membership extends TimedEntity {
         this.birthDate = birthDate;
     }
 
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
+    }
+
+    public String getPhone2() {
+        return phone2;
+    }
+
+    public void setPhone2(String phone2) {
+        this.phone2 = phone2;
+    }
+
+    public String getEmail2() {
+        return email2;
+    }
+
+    public void setEmail2(String email2) {
+        this.email2 = email2;
+    }
+
+    public String getCommuneDuDomicile() {
+        return communeDuDomicile;
+    }
+
+    public void setCommuneDuDomicile(String communeDuDomicile) {
+        this.communeDuDomicile = communeDuDomicile;
+    }
+
     public int getClubRef() {
         return clubRef;
     }
@@ -129,6 +171,14 @@ public class Membership extends TimedEntity {
 
     public void setAmountCents(int amountCents) {
         this.amountCents = amountCents;
+    }
+
+    public int getReductionCents() {
+        return reductionCents;
+    }
+
+    public void setReductionCents(int reductionCents) {
+        this.reductionCents = reductionCents;
     }
 
     public String getLicenseType() {

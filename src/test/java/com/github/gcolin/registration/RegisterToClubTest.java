@@ -51,6 +51,8 @@ public class RegisterToClubTest extends PlaywrightBaseTest {
         assertEquals(BASE_URL + "/club-register/membership-options", getBaseUrl(page.url()));
         assertThat(page.locator("main")).containsText("Alice CLUBTEST");
 
+        page.locator("#phone").fill("0612345678");
+        page.locator("#communeDuDomicile").fill("Lyon");
         page.locator("input[name='licenseType'][value='B']").check();
 
         Locator total = page.locator("#membership-total");

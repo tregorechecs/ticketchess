@@ -94,6 +94,117 @@ class EventApiTest extends ApiTestBase {
     }
 
     @Test
+    void eventsShouldRedirectToCategoryWithOpenTournamentsWhenDefaultIsEmpty() throws Exception {
+        EventApi api = new EventApi();
+        Caches caches = new Caches();
+        EventDao eventDao = mock(EventDao.class);
+        EventGroupDao eventGroupDao = mock(EventGroupDao.class);
+        ClubSeasonFilter clubSeasonFilter = mock(ClubSeasonFilter.class);
+
+        EventGroup emptyFirst = new EventGroup();
+        emptyFirst.setId(1);
+        emptyFirst.setName("A-vide");
+        emptyFirst.setShortname("a-vide");
+        EventGroup withOpen = new EventGroup();
+        withOpen.setId(2);
+        withOpen.setName("B-ouvert");
+        withOpen.setShortname("b-ouvert");
+
+        Event openEvent = new Event();
+        openEvent.setId(10);
+
+        when(eventDao.findByStatus(eq(EventStatus.ACTIVE), any(SeasonScope.class))).thenReturn(List.of());
+        when(eventDao.findByStatus(eq(EventStatus.ACTIVE), eq(emptyFirst), any(SeasonScope.class)))
+                .thenReturn(List.of());
+        when(eventDao.findByStatus(eq(EventStatus.ACTIVE), eq(withOpen), any(SeasonScope.class)))
+                .thenReturn(List.of(openEvent));
+        when(eventGroupDao.all()).thenReturn(List.of(withOpen, emptyFirst));
+        when(clubSeasonFilter.resolve(null)).thenReturn(SeasonScope.all());
+        when(clubSeasonFilter.effectiveSeasonId(null)).thenReturn(null);
+
+        URI redirectTarget = URI.create("http://localhost:8080/event/b-ouvert?status=ACTIVE");
+        try (TestContext tc = TestContext.open(app -> {
+            app.setCaches(caches);
+        }, ctx -> {
+            ctx.setEventDao(eventDao);
+            ctx.setEventGroupDao(eventGroupDao);
+            ctx.setClubSeasonFilter(clubSeasonFilter);
+            ctx.setUriInfo(mockUriInfo(redirectTarget));
+        })) {
+
+            WebApplicationException ex = assertThrows(
+                    WebApplicationException.class, () -> api.events("ACTIVE", null));
+            assertEquals(Response.Status.SEE_OTHER.getStatusCode(), ex.getResponse().getStatus());
+            assertEquals(redirectTarget, ex.getResponse().getLocation());
+            verify(eventDao).findByStatus(eq(EventStatus.ACTIVE), eq(emptyFirst), any(SeasonScope.class));
+            verify(eventDao).findByStatus(eq(EventStatus.ACTIVE), eq(withOpen), any(SeasonScope.class));
+        }
+    }
+
+    @Test
+    void eventsShouldNotRedirectWhenNoCategoryHasOpenTournaments() throws Exception {
+        EventApi api = new EventApi();
+        Caches caches = new Caches();
+        EventDao eventDao = mock(EventDao.class);
+        EventGroupDao eventGroupDao = mock(EventGroupDao.class);
+        EventGroupFilter eventGroupFilter = mock(EventGroupFilter.class);
+        ClubSeasonFilter clubSeasonFilter = mock(ClubSeasonFilter.class);
+
+        EventGroup rapid = new EventGroup();
+        rapid.setId(1);
+        rapid.setName("Rapide");
+        rapid.setShortname("rapide");
+
+        when(eventDao.findByStatus(eq(EventStatus.ACTIVE), any(SeasonScope.class))).thenReturn(List.of());
+        when(eventDao.findByStatus(eq(EventStatus.ACTIVE), eq(rapid), any(SeasonScope.class))).thenReturn(List.of());
+        when(eventGroupDao.all()).thenReturn(List.of(rapid));
+        when(eventGroupFilter.getAll(null)).thenReturn(List.of());
+        when(clubSeasonFilter.resolve(null)).thenReturn(SeasonScope.all());
+        when(clubSeasonFilter.effectiveSeasonId(null)).thenReturn(null);
+
+        try (TestContext tc = TestContext.open(app -> {
+            app.setCaches(caches);
+        }, ctx -> {
+            ctx.setEventDao(eventDao);
+            ctx.setEventGroupDao(eventGroupDao);
+            ctx.setEventGroupFilter(eventGroupFilter);
+            ctx.setClubSeasonFilter(clubSeasonFilter);
+        })) {
+
+            MustacheHtml page = api.events("ACTIVE", null);
+            assertEquals("event/events.mustache", page.getTemplate());
+            assertEquals(List.of(), page.getModel().get("events"));
+        }
+    }
+
+    @Test
+    void eventsShouldNotRedirectForNonActiveStatusWhenDefaultIsEmpty() throws Exception {
+        EventApi api = new EventApi();
+        Caches caches = new Caches();
+        EventDao eventDao = mock(EventDao.class);
+        EventGroupFilter eventGroupFilter = mock(EventGroupFilter.class);
+        ClubSeasonFilter clubSeasonFilter = mock(ClubSeasonFilter.class);
+
+        when(eventDao.findByStatus(eq(EventStatus.ONGOING), any(SeasonScope.class))).thenReturn(List.of());
+        when(eventGroupFilter.getAll(null)).thenReturn(List.of());
+        when(clubSeasonFilter.resolve(null)).thenReturn(SeasonScope.all());
+        when(clubSeasonFilter.effectiveSeasonId(null)).thenReturn(null);
+
+        try (TestContext tc = TestContext.open(app -> {
+            app.setCaches(caches);
+        }, ctx -> {
+            ctx.setEventDao(eventDao);
+            ctx.setEventGroupFilter(eventGroupFilter);
+            ctx.setClubSeasonFilter(clubSeasonFilter);
+        })) {
+
+            MustacheHtml page = api.events("ONGOING", null);
+            assertEquals("event/events.mustache", page.getTemplate());
+            verify(eventDao, times(0)).findByStatus(eq(EventStatus.ACTIVE), any(EventGroup.class), any(SeasonScope.class));
+        }
+    }
+
+    @Test
     void eventByIdShouldUseCacheOnSecondCall() throws Exception {
         EventApi api = new EventApi();
         Caches caches = new Caches();

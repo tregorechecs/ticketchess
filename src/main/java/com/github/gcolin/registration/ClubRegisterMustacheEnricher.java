@@ -222,6 +222,10 @@ public final class ClubRegisterMustacheEnricher {
         row.put("nrFfe", mem.getNrFfe() != null ? mem.getNrFfe() : "");
         row.put("lastname", mem.getLastname() != null ? mem.getLastname() : "");
         row.put("firstname", mem.getFirstname() != null ? mem.getFirstname() : "");
+        row.put("phone", mem.getPhone() != null ? mem.getPhone() : "");
+        row.put("phone2", mem.getPhone2() != null ? mem.getPhone2() : "");
+        row.put("email2", mem.getEmail2() != null ? mem.getEmail2() : "");
+        row.put("communeDuDomicile", mem.getCommuneDuDomicile() != null ? mem.getCommuneDuDomicile() : "");
         row.put("amountDisplay", String.format(Locale.FRANCE, "%.2f", mem.getAmountCents() / 100.0));
         if (mem.getCreatedAt() != null) {
             row.put("createdAtDisplay", messages.formatDate(mem.getCreatedAt()));

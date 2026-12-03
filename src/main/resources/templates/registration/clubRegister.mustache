@@ -13,6 +13,9 @@
     {{#successIsConfirmation}}
       <div id="alert" class="alert alert-success" role="alert">{{#i18n}}clubRegister.membership.confirmationSuccess{{/i18n}}</div>
     {{/successIsConfirmation}}
+    {{#successIsMembershipUpdated}}
+      <div id="alert" class="alert alert-success" role="alert">{{#i18n}}clubRegister.membership.updated{{/i18n}}</div>
+    {{/successIsMembershipUpdated}}
     {{#successIsPayment}}
       <div id="alert" class="alert alert-success" role="alert">{{#i18n}}clubRegister.payment.success{{/i18n}}</div>
     {{/successIsPayment}}
@@ -234,10 +237,12 @@
                 <th class="d-none d-md-table-cell">{{#i18n}}player.licence{{/i18n}}</th>
                 <th>{{#i18n}}player.familyname{{/i18n}}</th>
                 <th>{{#i18n}}player.firstname{{/i18n}}</th>
+                <th>{{#i18n}}label.phone{{/i18n}}</th>
                 <th>{{#i18n}}payment.amount{{/i18n}}</th>
                 <th class="d-none d-md-table-cell">{{#i18n}}payment.created{{/i18n}}</th>
                 <th>{{#i18n}}clubRegister.myMemberships.options{{/i18n}}</th>
                 <th>{{#i18n}}payment.status{{/i18n}}</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -253,6 +258,14 @@
                   <td class="d-none d-md-table-cell">{{nrFfe}}</td>
                   <td>{{lastname}}</td>
                   <td>{{firstname}}</td>
+                  <td>
+                    <div class="small">
+                      {{#phone}}<div>{{phone}}</div>{{/phone}}
+                      {{#phone2}}<div>{{phone2}}</div>{{/phone2}}
+                      {{#email2}}<div>{{email2}}</div>{{/email2}}
+                      {{#communeDuDomicile}}<div>{{communeDuDomicile}}</div>{{/communeDuDomicile}}
+                    </div>
+                  </td>
                   <td>{{amountDisplay}} €</td>
                   <td class="d-none d-md-table-cell">{{#createdAtDisplay}}{{createdAtDisplay}}{{/createdAtDisplay}}</td>
                   <td>
@@ -263,6 +276,9 @@
                     
                   </td>
                   <td>{{#i18n}}{{statusMessageKey}}{{/i18n}}</td>
+                  <td>
+                    <a class="btn btn-sm btn-outline-secondary" href="{{contextPath}}/club-register/{{id}}/edit">{{#i18n}}action.edit{{/i18n}}</a>
+                  </td>
                 </tr>
               {{/membershipTableRows}}
             </tbody>

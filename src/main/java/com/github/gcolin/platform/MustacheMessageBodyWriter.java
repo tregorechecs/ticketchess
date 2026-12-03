@@ -139,16 +139,6 @@ public class MustacheMessageBodyWriter implements MessageBodyWriter<MustacheHtml
                         messages.get("event.playerLoadError", model.get("missingPlayersJoined")));
             }
         }
-        if (Boolean.TRUE.equals(model.get("hasRemainingSubscriptions"))
-                && model.get("remainingSubscriptions") instanceof Number remaining) {
-            model.put("remainingSubscriptionsText", messages.get("event.remainingSubscriptions", remaining));
-        }
-        if (Boolean.TRUE.equals(model.get("hasCollectionRemaining"))
-                && model.get("collectionRemainingSubscriptions") instanceof Number remaining) {
-            model.put(
-                    "collectionRemainingSubscriptionsText",
-                    messages.get("event.collectionRemainingSubscriptions", remaining));
-        }
         if (model.get("pendingEvents") instanceof java.util.Collection<?> pendingEvents) {
             for (Object pendingEvent : pendingEvents) {
                 if (pendingEvent instanceof com.github.gcolin.event.Event ev && ev.getPlayers() != null) {
@@ -305,6 +295,16 @@ public class MustacheMessageBodyWriter implements MessageBodyWriter<MustacheHtml
         }
 
         // Labels that depend on keys set by enrichers above.
+        if (Boolean.TRUE.equals(model.get("hasRemainingSubscriptions"))
+                && model.get("remainingSubscriptions") instanceof Number remaining) {
+            model.put("remainingSubscriptionsText", messages.get("event.remainingSubscriptions", remaining));
+        }
+        if (Boolean.TRUE.equals(model.get("hasCollectionRemaining"))
+                && model.get("collectionRemainingSubscriptions") instanceof Number remaining) {
+            model.put(
+                    "collectionRemainingSubscriptionsText",
+                    messages.get("event.collectionRemainingSubscriptions", remaining));
+        }
         Object registerActionKey = model.get("registerActionKey");
         if (registerActionKey instanceof String key && !key.isBlank()) {
             model.put("registerActionLabel", messages.get(key));

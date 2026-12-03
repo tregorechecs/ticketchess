@@ -2,6 +2,8 @@ package com.github.gcolin.platform;
 
 import com.github.gcolin.player.IPlayer;
 import jakarta.ws.rs.WebApplicationException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.HashSet;
 import java.util.Set;
 import com.github.gcolin.event.Event;
@@ -36,6 +38,22 @@ public class ServiceUtils {
 
     public static double toEuros(long amountCents) {
         return amountCents / 100d;
+    }
+
+    /** Convertit un montant en euros (double) en centimes via arrondi, jamais par troncature. */
+    public static long toCents(double amountEuros) {
+        return Math.round(amountEuros * 100d);
+    }
+
+    /** Parse une saisie euros ("85.00" / "85,00") vers des centimes entiers. */
+    public static int eurosStringToCents(String amountEuros) {
+        if (amountEuros == null || amountEuros.isBlank()) {
+            throw new IllegalArgumentException("amount required");
+        }
+        return new BigDecimal(amountEuros.trim().replace(',', '.'))
+                .movePointRight(2)
+                .setScale(0, RoundingMode.HALF_UP)
+                .intValue();
     }
 
     public static Integer parseInt(String nb) {

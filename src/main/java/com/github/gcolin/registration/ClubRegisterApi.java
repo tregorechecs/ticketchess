@@ -75,7 +75,10 @@ public class ClubRegisterApi {
     private static final Logger logger = LoggerFactory.getLogger(ClubRegisterApi.class);
 
     @GET
-    public MustacheHtml page(@QueryParam("query") String query, @QueryParam("success") String success) {
+    public MustacheHtml page(
+            @QueryParam("query") String query,
+            @QueryParam("success") String success,
+            @QueryParam("error") String error) {
         Map<String, Object> model = new HashMap<>();
         model.put("page", "clubregister");
         model.put("titleKey", "page.clubRegister");
@@ -83,6 +86,7 @@ public class ClubRegisterApi {
         model.put("clubRegisterDescriptionKey", "clubRegister.description");
         model.put("query", query);
         model.put("success", success);
+        model.put("error", error);
         ClubSeason currentSeason = RequestContext.require().clubSeasonDao().findCurrent();
         SeasonScope scope = currentSeason != null ? SeasonScope.of(currentSeason) : SeasonScope.all();
         model.put("clubSeasonName", currentSeason != null ? currentSeason.getName() : "");
@@ -154,7 +158,11 @@ public class ClubRegisterApi {
             @QueryParam("licenseType") String selectedLicenseType,
             @QueryParam("lastname") String lastname,
             @QueryParam("firstname") String firstname,
-            @QueryParam("birthdate") String birthdate) {
+            @QueryParam("birthdate") String birthdate,
+            @QueryParam("phone") String phone,
+            @QueryParam("phone2") String phone2,
+            @QueryParam("email2") String email2,
+            @QueryParam("communeDuDomicile") String communeDuDomicile) {
         IPlayer player = null;
         boolean manualPlayer = nrffe == null || nrffe.isBlank();
         if (!manualPlayer) {
@@ -217,6 +225,10 @@ public class ClubRegisterApi {
         model.put("lastname", lastname);
         model.put("firstname", firstname);
         model.put("birthdate", birthdate);
+        model.put("phone", phone == null ? "" : phone);
+        model.put("phone2", phone2 == null ? "" : phone2);
+        model.put("email2", email2 == null ? "" : email2);
+        model.put("communeDuDomicile", communeDuDomicile == null ? "" : communeDuDomicile);
         model.put("options", optionsWithLicenses);
         model.put("playerYoung", young);
         model.put("error", error);
@@ -239,10 +251,40 @@ public class ClubRegisterApi {
             @FormParam("lastname") String lastname,
             @FormParam("firstname") String firstname,
             @FormParam("birthdate") String birthdate,
+            @FormParam("phone") String phone,
+            @FormParam("phone2") String phone2,
+            @FormParam("email2") String email2,
+            @FormParam("communeDuDomicile") String communeDuDomicile,
             @FormParam("optionIds") List<String> optionIds) {
         boolean manualPlayer = nrffe == null || nrffe.isBlank();
         if (manualPlayer && (isBlank(lastname) || isBlank(firstname) || isBlank(birthdate))) {
             throw new WebApplicationException(Response.Status.BAD_REQUEST);
+        }
+        if (isBlank(phone)) {
+            return redirectToMembershipOptions(
+                    nrffe,
+                    "phoneRequired",
+                    licenseType,
+                    lastname,
+                    firstname,
+                    birthdate,
+                    phone,
+                    phone2,
+                    email2,
+                    communeDuDomicile);
+        }
+        if (isBlank(communeDuDomicile)) {
+            return redirectToMembershipOptions(
+                    nrffe,
+                    "communeRequired",
+                    licenseType,
+                    lastname,
+                    firstname,
+                    birthdate,
+                    phone,
+                    phone2,
+                    email2,
+                    communeDuDomicile);
         }
 
         List<Integer> ids = new ArrayList<>();
@@ -262,6 +304,10 @@ public class ClubRegisterApi {
         membership.setLastname(lastname);
         membership.setFirstname(firstname);
         membership.setBirthDate(birthdate);
+        membership.setPhone(phone.trim());
+        membership.setPhone2(isBlank(phone2) ? null : phone2.trim());
+        membership.setEmail2(isBlank(email2) ? null : email2.trim());
+        membership.setCommuneDuDomicile(communeDuDomicile.trim());
         membership.setClubRef(0);
         membership.setStatus(MembershipStatus.PENDING_APPROVAL);
         membership.setLicenseType(Membership.normalizeLicenseType(licenseType));
@@ -386,6 +432,78 @@ public class ClubRegisterApi {
         return Response.seeOther(redirect).build();
     }
 
+    @GET
+    @Path("{id}/edit")
+    @LoggedOnly
+    public MustacheHtml editMembershipPage(@PathParam("id") Integer id, @QueryParam("error") String error) {
+        Membership membership = requireOwnedMembership(id);
+        Map<String, Object> model = new HashMap<>();
+        model.put("membership", membership);
+        model.put("error", error);
+        model.put("titleKey", "clubRegister.membership.editTitle");
+        return new MustacheHtml(model, "registration/clubMembershipEdit.mustache");
+    }
+
+    @POST
+    @Path("{id}/edit")
+    @LoggedOnly
+    @Transactional
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    public Response updateMembershipDetails(
+            @PathParam("id") Integer id,
+            @FormParam("lastname") String lastname,
+            @FormParam("firstname") String firstname,
+            @FormParam("phone") String phone,
+            @FormParam("phone2") String phone2,
+            @FormParam("email2") String email2,
+            @FormParam("communeDuDomicile") String communeDuDomicile) {
+        Membership membership = requireOwnedMembership(id);
+        if (isBlank(lastname) || isBlank(firstname)) {
+            return redirectToMembershipEdit(id, "nameRequired");
+        }
+        if (isBlank(phone)) {
+            return redirectToMembershipEdit(id, "phoneRequired");
+        }
+        if (isBlank(communeDuDomicile)) {
+            return redirectToMembershipEdit(id, "communeRequired");
+        }
+        membership.setLastname(lastname.trim());
+        membership.setFirstname(firstname.trim());
+        membership.setPhone(phone.trim());
+        membership.setPhone2(isBlank(phone2) ? null : phone2.trim());
+        membership.setEmail2(isBlank(email2) ? null : email2.trim());
+        membership.setCommuneDuDomicile(communeDuDomicile.trim());
+        RequestContext.require().membershipDao().merge(membership);
+
+        URI redirect = RequestContext.require().uriInfo().getBaseUriBuilder()
+                .path("club-register")
+                .queryParam("success", "membershipUpdated")
+                .build();
+        return Response.seeOther(redirect).build();
+    }
+
+    private Membership requireOwnedMembership(Integer id) {
+        Membership membership = RequestContext.require().membershipDao().find(id);
+        if (membership == null) {
+            throw new WebApplicationException(Response.Status.NOT_FOUND);
+        }
+        if (!RequestContext.require().loggedUser().getEmail().equals(membership.getUser())) {
+            throw new WebApplicationException(Response.Status.FORBIDDEN);
+        }
+        return membership;
+    }
+
+    private Response redirectToMembershipEdit(Integer id, String error) {
+        var uriBuilder = RequestContext.require().uriInfo().getBaseUriBuilder()
+                .path("club-register")
+                .path(String.valueOf(id))
+                .path("edit");
+        if (error != null && !error.isBlank()) {
+            uriBuilder.queryParam("error", error);
+        }
+        return Response.seeOther(uriBuilder.build()).build();
+    }
+
     private Response redirectToMembershipOptions(
             String nrffe,
             String error,
@@ -393,6 +511,21 @@ public class ClubRegisterApi {
             String lastname,
             String firstname,
             String birthdate) {
+        return redirectToMembershipOptions(
+                nrffe, error, licenseType, lastname, firstname, birthdate, null, null, null, null);
+    }
+
+    private Response redirectToMembershipOptions(
+            String nrffe,
+            String error,
+            String licenseType,
+            String lastname,
+            String firstname,
+            String birthdate,
+            String phone,
+            String phone2,
+            String email2,
+            String communeDuDomicile) {
         if ((nrffe == null || nrffe.isBlank()) && (isBlank(lastname) || isBlank(firstname) || isBlank(birthdate))) {
             throw new WebApplicationException(Response.Status.BAD_REQUEST);
         }
@@ -412,6 +545,18 @@ public class ClubRegisterApi {
         }
         if (licenseType != null && !licenseType.isBlank()) {
             uriBuilder.queryParam("licenseType", licenseType);
+        }
+        if (!isBlank(phone)) {
+            uriBuilder.queryParam("phone", phone);
+        }
+        if (!isBlank(phone2)) {
+            uriBuilder.queryParam("phone2", phone2);
+        }
+        if (!isBlank(email2)) {
+            uriBuilder.queryParam("email2", email2);
+        }
+        if (!isBlank(communeDuDomicile)) {
+            uriBuilder.queryParam("communeDuDomicile", communeDuDomicile);
         }
         return Response.seeOther(uriBuilder.build()).build();
     }
@@ -591,6 +736,12 @@ public class ClubRegisterApi {
         body.append("Utilisateur: ").append(escapeHtml(membership.getUser())).append("<br/>");
         body.append("Joueur: ").append(escapeHtml(buildMembershipName(membership))).append("<br/>");
         body.append("Date de naissance: ").append(escapeHtml(membership.getBirthDate())).append("<br/>");
+        body.append("Telephone: ").append(escapeHtml(membership.getPhone())).append("<br/>");
+        body.append("Telephone 2: ").append(escapeHtml(membership.getPhone2())).append("<br/>");
+        body.append("Email 2: ").append(escapeHtml(membership.getEmail2())).append("<br/>");
+        body.append("Commune du domicile: ")
+                .append(escapeHtml(membership.getCommuneDuDomicile()))
+                .append("<br/>");
         body.append("Nr FFE: ").append(escapeHtml(membership.getNrFfe())).append("<br/>");
         body.append("Type licence: ").append(escapeHtml(licenseType)).append("<br/>");
         body.append("Montant total: ").append(formatEuros(membership.getAmountCents())).append(" EUR");

@@ -97,7 +97,7 @@ public class MembershipApi {
         Map<Integer, List<String>> optionsByMembership = buildOptionsByMembership(memberships);
 
         StringWriter writer = new StringWriter();
-        writer.append("id;User;Nr FFE;Nom;Prénom;Date de naissance;Status;Options;Created;Updated\n");
+        writer.append("id;User;Nr FFE;Nom;Prénom;Date de naissance;Téléphone;Téléphone 2;Email 2;Commune du domicile;Status;Options;Created;Updated\n");
 
         for (Membership membership : memberships) {
             List<String> options = optionsByMembership.getOrDefault(membership.getId(), List.of());
@@ -107,6 +107,10 @@ public class MembershipApi {
             writer.append(safe(membership.getLastname())).append(";");
             writer.append(safe(membership.getFirstname())).append(";");
             writer.append(safe(membership.getBirthDate())).append(";");
+            writer.append(safe(membership.getPhone())).append(";");
+            writer.append(safe(membership.getPhone2())).append(";");
+            writer.append(safe(membership.getEmail2())).append(";");
+            writer.append(safe(membership.getCommuneDuDomicile())).append(";");
             writer.append(safe(membership.getStatus() != null ? membership.getStatus().name() : "")).append(";");
             writer.append(safe(String.join(", ", options))).append(";");
             writer.append(safe(String.valueOf(membership.getCreatedAt()))).append(";");
@@ -461,6 +465,10 @@ public class MembershipApi {
             @FormParam("lastname") String lastname,
             @FormParam("firstname") String firstname,
             @FormParam("birthDate") String birthDate,
+            @FormParam("phone") String phone,
+            @FormParam("phone2") String phone2,
+            @FormParam("email2") String email2,
+            @FormParam("communeDuDomicile") String communeDuDomicile,
             @FormParam("status") String status,
             @FormParam("amountCents") Integer amountCents,
             @FormParam("licenseType") String licenseType,
@@ -471,6 +479,10 @@ public class MembershipApi {
         membership.setLastname(lastname);
         membership.setFirstname(firstname);
         membership.setBirthDate(birthDate);
+        membership.setPhone(phone == null || phone.isBlank() ? null : phone.trim());
+        membership.setPhone2(phone2 == null || phone2.isBlank() ? null : phone2.trim());
+        membership.setEmail2(email2 == null || email2.isBlank() ? null : email2.trim());
+        membership.setCommuneDuDomicile(requireCommuneDuDomicile(communeDuDomicile));
         membership.setLicenseType(Membership.normalizeLicenseType(licenseType));
 
         MembershipStatus parsedStatus = MembershipStatus.PENDING_APPROVAL;
@@ -535,8 +547,13 @@ public class MembershipApi {
             @FormParam("lastname") String lastname,
             @FormParam("firstname") String firstname,
             @FormParam("birthDate") String birthDate,
+            @FormParam("phone") String phone,
+            @FormParam("phone2") String phone2,
+            @FormParam("email2") String email2,
+            @FormParam("communeDuDomicile") String communeDuDomicile,
             @FormParam("status") String status,
             @FormParam("amountCents") Integer amountCents,
+            @FormParam("reductionCents") Integer reductionCents,
             @FormParam("licenseType") String licenseType,
             @FormParam("seasonId") Integer seasonId) {
         Membership membership = RequestContext.require().membershipDao().find(id);
@@ -549,8 +566,14 @@ public class MembershipApi {
         membership.setLastname(lastname);
         membership.setFirstname(firstname);
         membership.setBirthDate(birthDate);
+        membership.setPhone(phone == null || phone.isBlank() ? null : phone.trim());
+        membership.setPhone2(phone2 == null || phone2.isBlank() ? null : phone2.trim());
+        membership.setEmail2(email2 == null || email2.isBlank() ? null : email2.trim());
+        membership.setCommuneDuDomicile(requireCommuneDuDomicile(communeDuDomicile));
         membership.setLicenseType(Membership.normalizeLicenseType(licenseType));
         membership.setSeason(resolveSeason(seasonId));
+        int reductionInStoredAmount = membership.getReductionCents();
+        membership.setReductionCents(reductionCents != null ? Math.max(0, reductionCents) : 0);
 
         MembershipStatus parsedStatus = MembershipStatus.PENDING_APPROVAL;
         if (status != null && !status.isBlank()) {
@@ -559,7 +582,7 @@ public class MembershipApi {
         membership.setStatus(parsedStatus);
 
         enrichMembershipFromPlayer(membership);
-        recalculateMembershipAmount(membership);
+        recalculateMembershipAmount(membership, reductionInStoredAmount);
         AppContext.get().caches().getDebtCache().invalidateAll();
 
         URI redirect = RequestContext.require().uriInfo().getBaseUriBuilder().path("membership").path(id.toString()).path("edit").build();
@@ -634,6 +657,13 @@ public class MembershipApi {
         return Response.seeOther(redirect).build();
     }
 
+    private static String requireCommuneDuDomicile(String communeDuDomicile) {
+        if (communeDuDomicile == null || communeDuDomicile.isBlank()) {
+            throw new jakarta.ws.rs.BadRequestException("Commune du domicile is required");
+        }
+        return communeDuDomicile.trim();
+    }
+
     private BroadcastMail buildConfirmationMail(Membership membership) {
         String recipient = membership.getUser() != null ? membership.getUser().trim() : "";
         String firstname = membership.getFirstname() != null ? membership.getFirstname() : "";
@@ -697,6 +727,16 @@ public class MembershipApi {
     }
 
     private void recalculateMembershipAmount(Membership membership) {
+        recalculateMembershipAmount(membership, membership.getReductionCents());
+    }
+
+    /**
+     * Recalcule {@code amountCents} = licence + options − réduction.
+     *
+     * @param reductionInStoredAmount réduction déjà intégrée dans le {@code amountCents} courant
+     *     (utile quand la réduction vient d'être modifiée avant le recalcul)
+     */
+    private void recalculateMembershipAmount(Membership membership, int reductionInStoredAmount) {
         if (membership == null || membership.getId() == null) {
             return;
         }
@@ -716,12 +756,14 @@ public class MembershipApi {
         }
         int licenseCents = licenseAmountFromGrid(membership, licenseType.trim().toUpperCase(Locale.ROOT));
         if (licenseCents == 0) {
-            int previousLicenseCents = Math.max(0, membership.getAmountCents() - optionSum);
+            int previousGrossCents = membership.getAmountCents() + Math.max(0, reductionInStoredAmount);
+            int previousLicenseCents = Math.max(0, previousGrossCents - optionSum);
             if (previousLicenseCents > 0 && resolveLicenseCategory(membership) == null) {
                 licenseCents = previousLicenseCents;
             }
         }
-        membership.setAmountCents(Math.max(0, licenseCents + optionSum));
+        int grossCents = Math.max(0, licenseCents + optionSum);
+        membership.setAmountCents(Math.max(0, grossCents - membership.getReductionCents()));
         RequestContext.require().membershipDao().merge(membership);
     }
 

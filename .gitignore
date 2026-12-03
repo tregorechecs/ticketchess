@@ -112,6 +112,9 @@ $RECYCLE.BIN/
 !params.properties.example
 !src/test/resources/params.properties
 
+# Dumps locaux (peuvent contenir secrets / clés Stripe)
+/backups/
+
 # Uploaded bank details
 /rib.pdf
 /logo.png

@@ -25,6 +25,12 @@
     {{#errorIsLicenseRequired}}
       <div class="alert alert-danger" role="alert">{{#i18n}}clubRegister.membershipOptions.licenseRequired{{/i18n}}</div>
     {{/errorIsLicenseRequired}}
+    {{#errorIsPhoneRequired}}
+      <div class="alert alert-danger" role="alert">{{#i18n}}clubRegister.membershipOptions.phoneRequired{{/i18n}}</div>
+    {{/errorIsPhoneRequired}}
+    {{#errorIsCommuneRequired}}
+      <div class="alert alert-danger" role="alert">{{#i18n}}clubRegister.membershipOptions.communeRequired{{/i18n}}</div>
+    {{/errorIsCommuneRequired}}
 
     <div class="bg-body p-3 rounded mb-3">
       <form method="POST" action="{{contextPath}}/club-register/membership-options">
@@ -34,6 +40,23 @@
           <input type="hidden" name="firstname" value="{{firstname}}">
           <input type="hidden" name="birthdate" value="{{birthdate}}">
         {{/manualPlayer}}
+
+        <div class="mb-3">
+          <label for="phone" class="form-label">{{#i18n}}label.phone{{/i18n}}</label>
+          <input type="tel" class="form-control" id="phone" name="phone" value="{{phone}}" required autocomplete="tel">
+        </div>
+        <div class="mb-3">
+          <label for="phone2" class="form-label">{{#i18n}}label.phone2{{/i18n}}</label>
+          <input type="tel" class="form-control" id="phone2" name="phone2" value="{{phone2}}" autocomplete="tel">
+        </div>
+        <div class="mb-3">
+          <label for="email2" class="form-label">{{#i18n}}label.email2{{/i18n}}</label>
+          <input type="email" class="form-control" id="email2" name="email2" value="{{email2}}" autocomplete="email">
+        </div>
+        <div class="mb-3">
+          <label for="communeDuDomicile" class="form-label">{{#i18n}}label.communeDuDomicile{{/i18n}}</label>
+          <input type="text" class="form-control" id="communeDuDomicile" name="communeDuDomicile" value="{{communeDuDomicile}}" required autocomplete="address-level2">
+        </div>
 
         <div class="list-group mb-3">
           <div class="list-group-item active">{{#i18n}}clubRegister.membershipOptions.licenseTitle{{/i18n}}</div>

@@ -212,7 +212,7 @@ public class PaymentApi {
                     throw new WebApplicationException(Response.Status.NOT_FOUND);
                 }
                 payment.setUserEmail(membership.getUser());
-                payment.setAmount(ServiceUtils.toEuros(membership.getAmountCents()));
+                payment.setAmountCents((long) membership.getAmountCents());
                 if (membership.getStatus() == MembershipStatus.PAID) {
                     payment.setStatus(PaymentStatus.PAID);
                     payment.setType(PaymentType.CHEQUE);
@@ -342,7 +342,7 @@ public class PaymentApi {
             @FormParam("donation") @DefaultValue("false") String donationRaw,
             @FormParam("status") String status,
             @FormParam("type") String type,
-            @FormParam("amount") Double amount,
+            @FormParam("amountCents") Long amountCents,
             @FormParam("stripeSessionId") String stripeSessionId,
             @FormParam("stripeIntent") String stripeIntent,
             @FormParam("subscriptionIds") List<String> subscriptionIdsRaw,
@@ -380,7 +380,7 @@ public class PaymentApi {
                 throw new WebApplicationException(
                         "payerAddress is required for donations", Response.Status.BAD_REQUEST);
             }
-            if (amount == null || amount <= 0) {
+            if (amountCents == null || amountCents <= 0) {
                 throw new WebApplicationException(
                         "amount must be greater than 0 for donations", Response.Status.BAD_REQUEST);
             }
@@ -409,7 +409,7 @@ public class PaymentApi {
         payment.setDonation(donation);
         payment.setStatus(PaymentStatus.valueOf(status));
         payment.setType(PaymentType.valueOf(type));
-        payment.setAmount(amount);
+        payment.setAmountCents(amountCents == null ? 0L : Math.max(0L, amountCents));
         if (stripeSessionId == null || stripeSessionId.isEmpty()) {
             stripeSessionId = null;
         }
@@ -588,7 +588,7 @@ public class PaymentApi {
 
         logger.info("start payment {} for {} euros", RequestContext.require().loggedUser().getEmail(), amount);
 
-        long amountCents = (long) (amount * 100);
+        long amountCents = ServiceUtils.toCents(amount);
         String successUrl = RequestContext.require().uriInfo().getBaseUriBuilder()
                         .path("payment")
                         .path("success")
@@ -732,7 +732,7 @@ public class PaymentApi {
 
         logger.info("start membership payment {} for {} euros", RequestContext.require().loggedUser().getEmail(), amount);
 
-        long amountCents = (long) (amount * 100);
+        long amountCents = ServiceUtils.toCents(amount);
         String successUrl = RequestContext.require().uriInfo().getBaseUriBuilder()
                         .path("payment")
                         .path("success")
@@ -1001,7 +1001,7 @@ public class PaymentApi {
             }
             if (payment.getAmountCents() == null) {
                 if (payment.getAmount() != null) {
-                    payment.setAmountCents((long) (payment.getAmount() * 100L));
+                    payment.setAmountCents(ServiceUtils.toCents(payment.getAmount()));
                     RequestContext.require().paymentDao().persist(payment);
                 } else {
                     continue;
@@ -1369,7 +1369,7 @@ public class PaymentApi {
                         paymentAt, payment.getId(), paymentType, payment.getUserEmail(), lineAmount, "event", label));
             }
             for (Membership membership : memberships) {
-                double lineAmount = membership.getAmountCents() / 100d;
+                double lineAmount = ServiceUtils.toEuros(membership.getAmountCents());
                 rows.add(new EventPaymentsReportService.AccountingDetailRow(
                         paymentAt,
                         payment.getId(),

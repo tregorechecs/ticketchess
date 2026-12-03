@@ -19,8 +19,8 @@ public class MembershipDao extends AbstractDao<Membership> {
     private static final int PRE_SEASON_MONTHS = 5;
 
     private static final String COLUMNS = "m.id, m.created_at, m.updated_at, m.creation_user AS \"user\", m.nr_ffe,"
-            + " m.lastname, m.firstname, m.birthdate, m.club_ref, m.status, m.amountcents, m.license_type,"
-            + " m.season_id, m.payment_id";
+            + " m.lastname, m.firstname, m.birthdate, m.phone, m.phone2, m.email2, m.commune_du_domicile,"
+            + " m.club_ref, m.status, m.amountcents, m.reductioncents, m.license_type, m.season_id, m.payment_id";
 
     private static final String FROM = "SELECT " + COLUMNS + " FROM membership m";
 
@@ -152,8 +152,9 @@ public class MembershipDao extends AbstractDao<Membership> {
             touchCreated(membership);
             int id = Db.insertReturningInt(
                     "INSERT INTO membership (created_at, updated_at, creation_user, nr_ffe, lastname, firstname,"
-                            + " birthdate, club_ref, status, amountcents, license_type, season_id, payment_id)"
-                            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            + " birthdate, phone, phone2, email2, commune_du_domicile, club_ref, status, amountcents,"
+                            + " reductioncents, license_type, season_id, payment_id)"
+                            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     membership.getCreatedAt(),
                     membership.getUpdatedAt(),
                     membership.getUser(),
@@ -161,9 +162,14 @@ public class MembershipDao extends AbstractDao<Membership> {
                     membership.getLastname(),
                     membership.getFirstname(),
                     membership.getBirthDate(),
+                    membership.getPhone(),
+                    membership.getPhone2(),
+                    membership.getEmail2(),
+                    membership.getCommuneDuDomicile(),
                     membership.getClubRef(),
                     Db.enumName(membership.getStatus()),
                     membership.getAmountCents(),
+                    membership.getReductionCents(),
                     membership.getLicenseType(),
                     Db.fkId(membership.getSeason()),
                     Db.fkLongId(membership.getPayment()));
@@ -172,17 +178,23 @@ public class MembershipDao extends AbstractDao<Membership> {
             touchUpdated(membership);
             Db.update(
                     "UPDATE membership SET updated_at = ?, creation_user = ?, nr_ffe = ?, lastname = ?,"
-                            + " firstname = ?, birthdate = ?, club_ref = ?, status = ?, amountcents = ?,"
-                            + " license_type = ?, season_id = ?, payment_id = ? WHERE id = ?",
+                            + " firstname = ?, birthdate = ?, phone = ?, phone2 = ?, email2 = ?, commune_du_domicile = ?,"
+                            + " club_ref = ?, status = ?, amountcents = ?, reductioncents = ?, license_type = ?, season_id = ?,"
+                            + " payment_id = ? WHERE id = ?",
                     membership.getUpdatedAt(),
                     membership.getUser(),
                     membership.getNrFfe(),
                     membership.getLastname(),
                     membership.getFirstname(),
                     membership.getBirthDate(),
+                    membership.getPhone(),
+                    membership.getPhone2(),
+                    membership.getEmail2(),
+                    membership.getCommuneDuDomicile(),
                     membership.getClubRef(),
                     Db.enumName(membership.getStatus()),
                     membership.getAmountCents(),
+                    membership.getReductionCents(),
                     membership.getLicenseType(),
                     Db.fkId(membership.getSeason()),
                     Db.fkLongId(membership.getPayment()),

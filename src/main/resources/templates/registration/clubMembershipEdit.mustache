@@ -1,0 +1,68 @@
+{{> platform/head}}
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
+
+<html>
+
+<body class="d-flex flex-column min-vh-100 bg-chess-overlay">
+  {{> platform/menubar}}
+
+  <main class="container flex-fill mt-3">
+    <nav aria-label="breadcrumb" class="mb-3 mt-3">
+      <ol class="breadcrumb bg-body rounded px-3 py-2 mb-0">
+        <li class="breadcrumb-item"><a href="{{contextPath}}/">{{#i18n}}breadcrumb.home{{/i18n}}</a></li>
+        <li class="breadcrumb-item"><a href="{{contextPath}}/club-register">{{#i18n}}page.clubRegister{{/i18n}}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{#i18n}}clubRegister.membership.editTitle{{/i18n}}</li>
+      </ol>
+    </nav>
+
+    <div class="bg-body p-4 rounded mb-3 mx-auto" style="max-width: 32rem;">
+      <h1 class="h4 mb-3">{{#i18n}}clubRegister.membership.editTitle{{/i18n}}</h1>
+      <p class="text-body-secondary mb-3">{{#i18n}}clubRegister.membership.editIntro{{/i18n}}</p>
+
+      {{#errorIsPhoneRequired}}
+        <div class="alert alert-danger" role="alert">{{#i18n}}clubRegister.membershipOptions.phoneRequired{{/i18n}}</div>
+      {{/errorIsPhoneRequired}}
+      {{#errorIsCommuneRequired}}
+        <div class="alert alert-danger" role="alert">{{#i18n}}clubRegister.membershipOptions.communeRequired{{/i18n}}</div>
+      {{/errorIsCommuneRequired}}
+      {{#errorIsNameRequired}}
+        <div class="alert alert-danger" role="alert">{{#i18n}}clubRegister.membership.nameRequired{{/i18n}}</div>
+      {{/errorIsNameRequired}}
+
+      <form method="POST" action="{{contextPath}}/club-register/{{membership.id}}/edit" accept-charset="UTF-8">
+        <div class="mb-3">
+          <label class="form-label" for="lastname">{{#i18n}}player.familyname{{/i18n}}</label>
+          <input type="text" class="form-control" id="lastname" name="lastname" value="{{membership.lastname}}" required autocomplete="family-name">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="firstname">{{#i18n}}player.firstname{{/i18n}}</label>
+          <input type="text" class="form-control" id="firstname" name="firstname" value="{{membership.firstname}}" required autocomplete="given-name">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="phone">{{#i18n}}label.phone{{/i18n}}</label>
+          <input type="tel" class="form-control" id="phone" name="phone" value="{{membership.phone}}" required autocomplete="tel">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="phone2">{{#i18n}}label.phone2{{/i18n}}</label>
+          <input type="tel" class="form-control" id="phone2" name="phone2" value="{{membership.phone2}}" autocomplete="tel">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="email2">{{#i18n}}label.email2{{/i18n}}</label>
+          <input type="email" class="form-control" id="email2" name="email2" value="{{membership.email2}}" autocomplete="email">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="communeDuDomicile">{{#i18n}}label.communeDuDomicile{{/i18n}}</label>
+          <input type="text" class="form-control" id="communeDuDomicile" name="communeDuDomicile" value="{{membership.communeDuDomicile}}" required autocomplete="address-level2">
+        </div>
+        <div class="d-flex flex-wrap gap-2 justify-content-between">
+          <a class="btn btn-outline-secondary" href="{{contextPath}}/club-register">{{#i18n}}action.cancel{{/i18n}}</a>
+          <button type="submit" class="btn btn-primary">{{#i18n}}action.save{{/i18n}}</button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  {{> platform/footer}}
+</body>
+
+</html>

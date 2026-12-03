@@ -145,7 +145,8 @@ class MembershipApiTest {
             ctx.setClubSeasonFilter(mockClubSeasonFilter());
             ctx.setUriInfo(mockUriInfo(URI.create("http://localhost:8080/membership")));
         })) {
-            Response response = api.create("user@test.com", "A12345", "Doe", "John", "2000-01-01", "APPROVED", 1500, null, null);
+            Response response = api.create(
+                    "user@test.com", "A12345", "Doe", "John", "2000-01-01", null, null, null, "Lyon", "APPROVED", 1500, null, null);
 
             assertEquals(303, response.getStatus());
             verify(membershipDao).persist(any(Membership.class));
@@ -171,7 +172,7 @@ class MembershipApiTest {
             ctx.setClubSeasonFilter(mockClubSeasonFilter());
             ctx.setUriInfo(mockUriInfo(URI.create("http://localhost:8080/membership")));
         })) {
-            api.create("user@test.com", "A12345", "Doe", "John", "2000-01-01", null, null, null, null);
+            api.create("user@test.com", "A12345", "Doe", "John", "2000-01-01", null, null, null, "Lyon", null, null, null, null);
 
             assertEquals(1, captured.size());
             assertEquals(0, captured.get(0).getAmountCents());
@@ -198,7 +199,8 @@ class MembershipApiTest {
             ctx.setClubSeasonFilter(mockClubSeasonFilter());
             ctx.setUriInfo(mockUriInfo(URI.create("http://localhost:8080/membership")));
         })) {
-            api.create("user@test.com", "A12345", "Doe", "John", "2000-01-01", "APPROVED", 1500, "a", null);
+            api.create(
+                    "user@test.com", "A12345", "Doe", "John", "2000-01-01", null, null, null, "Lyon", "APPROVED", 1500, "a", null);
 
             assertEquals(1, captured.size());
             assertEquals("A", captured.get(0).getLicenseType());
@@ -224,10 +226,41 @@ class MembershipApiTest {
             ctx.setClubSeasonFilter(mockClubSeasonFilter());
             ctx.setUriInfo(mockUriInfo(URI.create("http://localhost:8080/membership")));
         })) {
-            api.create("user@test.com", "A12345", "Doe", "John", "2000-01-01", "APPROVED", 1500, "", null);
+            api.create(
+                    "user@test.com", "A12345", "Doe", "John", "2000-01-01", null, null, null, "Lyon", "APPROVED", 1500, "", null);
 
             assertEquals(1, captured.size());
             assertEquals("A", captured.get(0).getLicenseType());
+        }
+    }
+
+    @Test
+    void createShouldRejectBlankCommuneDuDomicile() throws Exception {
+        MembershipApi api = new MembershipApi();
+
+        try (TestContext tc = TestContext.openRequest(ctx -> {
+            ctx.setMembershipDao(mock(MembershipDao.class));
+            ctx.setMembershipOptionSubscriptionDao(mock(MembershipOptionSubscriptionDao.class));
+            ctx.setMembershipOptionDao(mock(MembershipOptionDao.class));
+            ctx.setClubSeasonDao(mockClubSeasonDao());
+            ctx.setClubSeasonFilter(mockClubSeasonFilter());
+        })) {
+            assertThrows(
+                    BadRequestException.class,
+                    () -> api.create(
+                            "user@test.com",
+                            "A12345",
+                            "Doe",
+                            "John",
+                            "2000-01-01",
+                            null,
+                            null,
+                            null,
+                            "  ",
+                            "APPROVED",
+                            1500,
+                            null,
+                            null));
         }
     }
 
@@ -304,9 +337,60 @@ class MembershipApiTest {
             ctx.setClubSeasonFilter(mockClubSeasonFilter());
             ctx.setUriInfo(mockUriInfo(URI.create("http://localhost:8080/membership")));
         })) {
-            Response response = api.update(5, "user@test.com", "B99", "Smith", "Jane", "1990-05-05", "PAID", 2000, "B", null);
+            Response response = api.update(
+                    5, "user@test.com", "B99", "Smith", "Jane", "1990-05-05", null, null, null, "Lyon", "PAID", 2000, 0, "B", null);
 
             assertEquals(303, response.getStatus());
+            verify(membershipDao).merge(m);
+        }
+    }
+
+    @Test
+    void updateShouldRecalculateAmountCentsApplyingReduction() throws Exception {
+        MembershipApi api = new MembershipApi();
+
+        MembershipDao membershipDao = mock(MembershipDao.class);
+        Membership m = new Membership();
+        m.setId(12);
+        m.setAmountCents(5000);
+        m.setReductionCents(0);
+        when(membershipDao.find(12)).thenReturn(m);
+
+        LicensePriceService licensePriceService = mock(LicensePriceService.class);
+        when(licensePriceService.getLicensePrice(any(), any(char.class))).thenReturn(5000);
+
+        try (TestContext tc = TestContext.open(app -> {
+            app.setLicensePriceService(licensePriceService);
+            app.setCaches(mockCaches());
+        }, ctx -> {
+            ctx.setMembershipDao(membershipDao);
+            ctx.setMembershipOptionSubscriptionDao(mock(MembershipOptionSubscriptionDao.class));
+            ctx.setMembershipOptionDao(mock(MembershipOptionDao.class));
+            ctx.setClubSeasonDao(mockClubSeasonDao());
+            ctx.setClubSeasonFilter(mockClubSeasonFilter());
+            ctx.setFind(mock(Find.class));
+            ctx.setUriInfo(mockUriInfo(URI.create("http://localhost:8080/membership")));
+        })) {
+            Response response = api.update(
+                    12,
+                    "user@test.com",
+                    "C12",
+                    "Dupont",
+                    "Alice",
+                    "1992-01-01",
+                    null,
+                    null,
+                    null,
+                    "Lyon",
+                    "APPROVED",
+                    5000,
+                    1500,
+                    "A",
+                    null);
+
+            assertEquals(303, response.getStatus());
+            assertEquals(1500, m.getReductionCents());
+            assertEquals(3500, m.getAmountCents());
             verify(membershipDao).merge(m);
         }
     }
@@ -333,7 +417,8 @@ class MembershipApiTest {
             ctx.setClubSeasonFilter(mockClubSeasonFilter());
             ctx.setUriInfo(mockUriInfo(URI.create("http://localhost:8080/membership")));
         })) {
-            Response response = api.update(55, "user@test.com", "Y69643", "LARGE", "Gary", "2016-06-03", "FREE", 17300, "A", null);
+            Response response = api.update(
+                    55, "user@test.com", "Y69643", "LARGE", "Gary", "2016-06-03", null, null, null, "Lyon", "FREE", 17300, 0, "A", null);
 
             assertEquals(303, response.getStatus());
             assertEquals(MembershipStatus.FREE, m.getStatus());
@@ -374,7 +459,22 @@ class MembershipApiTest {
             ctx.setClubSeasonFilter(mockClubSeasonFilter());
             ctx.setUriInfo(mockUriInfo(URI.create("http://localhost:8080/membership/47/edit")));
         })) {
-            api.update(47, "daniel.guillemand@gmail.com", "X67015", "GUILLEMAND", "Daniel", "", "APPROVED", 4000, "A", null);
+            api.update(
+                    47,
+                    "daniel.guillemand@gmail.com",
+                    "X67015",
+                    "GUILLEMAND",
+                    "Daniel",
+                    "",
+                    null,
+                    null,
+                    null,
+                    "Lyon",
+                    "APPROVED",
+                    4000,
+                    0,
+                    "A",
+                    null);
 
             assertEquals(8200, m.getAmountCents());
             verify(membershipDao).merge(m);
@@ -394,7 +494,7 @@ class MembershipApiTest {
             ctx.setMembershipOptionDao(mock(MembershipOptionDao.class));
         })) {
             assertThrows(NotFoundException.class,
-                    () -> api.update(77, "u", "n", "l", "f", "d", "APPROVED", 100, null, null));
+                    () -> api.update(77, "u", "n", "l", "f", "d", null, null, null, null, "APPROVED", 100, 0, null, null));
         }
     }
 
@@ -629,8 +729,10 @@ class MembershipApiTest {
             String csv = (String) response.getEntity();
 
             assertEquals("attachment; filename=memberships.csv", response.getHeaderString("Content-Disposition"));
-            assertTrue(csv.startsWith("id;User;Nr FFE;Nom;Prénom;Date de naissance;Status;Options;Created;Updated\n"));
-            assertTrue(csv.contains("42;\"user@test.com\";\"A12345\";\"Dupont\";\"Jean\";\"2000-01-01\";\"PAID\";\"Licence adulte\";"));
+            assertTrue(csv.startsWith(
+                    "id;User;Nr FFE;Nom;Prénom;Date de naissance;Téléphone;Téléphone 2;Email 2;Commune du domicile;Status;Options;Created;Updated\n"));
+            assertTrue(csv.contains(
+                    "42;\"user@test.com\";\"A12345\";\"Dupont\";\"Jean\";\"2000-01-01\";;;;;\"PAID\";\"Licence adulte\";"));
         }
     }
 

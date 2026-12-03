@@ -23,6 +23,7 @@ import com.github.gcolin.membership.MembershipOptionSubscriptionDao;
 import com.github.gcolin.membership.MembershipOptionSubscription;
 import com.github.gcolin.membership.MembershipStatus;
 import com.github.gcolin.platform.Caches;
+import com.github.gcolin.platform.MustacheHtml;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
@@ -79,6 +80,91 @@ class ClubRegisterApiUnitTest {
             }
         } finally {
             Files.deleteIfExists(path);
+        }
+    }
+
+    @Test
+    void updateMembershipDetailsUpdatesOwnedMembership() throws Exception {
+        ClubRegisterApi api = new ClubRegisterApi();
+        MembershipDao dao = mock(MembershipDao.class);
+        LoggedUser user = mock(LoggedUser.class);
+        Membership membership = new Membership();
+        membership.setId(8);
+        membership.setUser("member@test.com");
+        when(user.getEmail()).thenReturn("member@test.com");
+        when(dao.find(8)).thenReturn(membership);
+        try (TestContext tc = TestContext.openRequest(ctx -> {
+            ctx.setMembershipDao(dao);
+            ctx.setLoggedUser(user);
+        })) {
+            RequestContext.require().setUriInfo(uriInfo());
+            assertEquals(
+                    303,
+                    api.updateMembershipDetails(
+                                    8, "Dupont", "Jean", "0612345678", "0698765432", "alt@test.com", "Lyon")
+                            .getStatus());
+            assertEquals("Dupont", membership.getLastname());
+            assertEquals("Jean", membership.getFirstname());
+            assertEquals("0612345678", membership.getPhone());
+            assertEquals("0698765432", membership.getPhone2());
+            assertEquals("alt@test.com", membership.getEmail2());
+            assertEquals("Lyon", membership.getCommuneDuDomicile());
+            verify(dao).merge(membership);
+        }
+    }
+
+    @Test
+    void updateMembershipDetailsRejectsBlankMissingAndForeignMemberships() throws Exception {
+        ClubRegisterApi api = new ClubRegisterApi();
+        MembershipDao dao = mock(MembershipDao.class);
+        LoggedUser user = mock(LoggedUser.class);
+        when(user.getEmail()).thenReturn("other@test.com");
+        try (TestContext tc = TestContext.openRequest(ctx -> {
+            ctx.setMembershipDao(dao);
+            ctx.setLoggedUser(user);
+        })) {
+            RequestContext.require().setUriInfo(uriInfo());
+            when(dao.find(1)).thenReturn(null);
+            assertThrowsStatus(
+                    404, () -> api.updateMembershipDetails(1, "Dupont", "Jean", "0612345678", null, null, null));
+            Membership membership = new Membership();
+            membership.setUser("owner@test.com");
+            when(dao.find(1)).thenReturn(membership);
+            assertThrowsStatus(
+                    403, () -> api.updateMembershipDetails(1, "Dupont", "Jean", "0612345678", null, null, null));
+
+            membership.setUser("other@test.com");
+            assertEquals(
+                    303, api.updateMembershipDetails(1, "Dupont", "Jean", "  ", null, null, null).getStatus());
+            assertNull(membership.getPhone());
+            assertEquals(
+                    303,
+                    api.updateMembershipDetails(1, " ", "Jean", "0612345678", null, null, null).getStatus());
+            assertNull(membership.getLastname());
+            assertEquals(
+                    303,
+                    api.updateMembershipDetails(1, "Dupont", "Jean", "0612345678", null, null, "  ").getStatus());
+            assertNull(membership.getCommuneDuDomicile());
+        }
+    }
+
+    @Test
+    void editMembershipPageReturnsOwnedMembership() throws Exception {
+        ClubRegisterApi api = new ClubRegisterApi();
+        MembershipDao dao = mock(MembershipDao.class);
+        LoggedUser user = mock(LoggedUser.class);
+        Membership membership = new Membership();
+        membership.setId(8);
+        membership.setUser("member@test.com");
+        when(user.getEmail()).thenReturn("member@test.com");
+        when(dao.find(8)).thenReturn(membership);
+        try (TestContext tc = TestContext.openRequest(ctx -> {
+            ctx.setMembershipDao(dao);
+            ctx.setLoggedUser(user);
+        })) {
+            MustacheHtml page = api.editMembershipPage(8, null);
+            assertEquals("registration/clubMembershipEdit.mustache", page.getTemplate());
+            assertEquals(membership, page.getModel().get("membership"));
         }
     }
 
