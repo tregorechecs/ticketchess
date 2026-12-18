@@ -84,6 +84,7 @@ class ConfigSecurityTest {
         Config config = new Config();
         config.getProperties().setProperty("testmode", "false");
         config.getProperties().setProperty("oauth.clientId", "client");
+        config.getProperties().setProperty("admins", "Admin@Example.COM");
         config.getProperties().setProperty("baseurl", "http://localhost:8080");
         config.getProperties()
                 .setProperty("jwt.key", "01234567890123456789012345678901234567890123456789012");
@@ -91,6 +92,23 @@ class ConfigSecurityTest {
 
         assertDoesNotThrow(config::validateSecurity);
         assertFalse(config.isAuthSimEnabled());
+        assertTrue(config.getAdmins().contains("admin@example.com"));
+        assertEquals(1, config.getAdmins().size());
+    }
+
+    @Test
+    void shouldRejectProductionWithDefaultAdminOnly() {
+        Config config = new Config();
+        config.getProperties().setProperty("testmode", "false");
+        config.getProperties().setProperty("oauth.clientId", "client");
+        config.getProperties().setProperty("admins", "test@test.com");
+        config.getProperties().setProperty("baseurl", "http://localhost:8080");
+        config.getProperties()
+                .setProperty("jwt.key", "01234567890123456789012345678901234567890123456789012");
+        config.applyRuntime();
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, config::validateSecurity);
+        assertTrue(ex.getMessage().contains("admins"));
     }
 
     @Test
@@ -98,6 +116,7 @@ class ConfigSecurityTest {
         Config config = new Config();
         config.getProperties().setProperty("testmode", "false");
         config.getProperties().setProperty("oauth.clientId", "client");
+        config.getProperties().setProperty("admins", "ops@example.com");
         config.getProperties().setProperty("baseurl", "http://localhost:8080");
         config.getProperties()
                 .setProperty("jwt.key", "01234567890123456789012345678901234567890123456789012");

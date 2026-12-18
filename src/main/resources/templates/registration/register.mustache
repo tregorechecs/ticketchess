@@ -77,7 +77,7 @@
                 {{/eventNotFree}}
                 <td><form method="POST" id="form-{{licence}}">
                   <input type="hidden" name="nrffe" value="{{licence}}"/>
-                  <button type="submit" class="btn-sm btn btn-secondary js-select">&#10133; {{#i18n}}{{selectActionKey}}{{/i18n}}</button></form></td>
+                  <button type="submit" class="btn-sm btn js-select {{#eventIsScolaire}}{{#hasPreferredSchool}}btn-primary{{/hasPreferredSchool}}{{^hasPreferredSchool}}btn-secondary{{/hasPreferredSchool}}{{/eventIsScolaire}}{{^eventIsScolaire}}btn-secondary{{/eventIsScolaire}}"{{#eventIsScolaire}}{{^hasPreferredSchool}} disabled{{/hasPreferredSchool}}{{/eventIsScolaire}}>&#10133; {{#i18n}}{{selectActionKey}}{{/i18n}}</button></form></td>
                 </tr>
               {{/players}}
             </tbody>
@@ -137,7 +137,7 @@
                 <td><form method="POST" id="fav-form-{{nrffeId}}">
                   <input type="hidden" name="id" value="{{event.id}}"/>
                   <input type="hidden" name="nrffe" value="{{nrffeId}}"/>
-                  <button type="submit" class="btn-sm btn btn-secondary">&#10133; {{#i18n}}{{selectActionKey}}{{/i18n}}</button></form></td>
+                  <button type="submit" class="btn-sm btn js-select {{#eventIsScolaire}}{{#hasPreferredSchool}}btn-primary{{/hasPreferredSchool}}{{^hasPreferredSchool}}btn-secondary{{/hasPreferredSchool}}{{/eventIsScolaire}}{{^eventIsScolaire}}btn-secondary{{/eventIsScolaire}}"{{#eventIsScolaire}}{{^hasPreferredSchool}} disabled{{/hasPreferredSchool}}{{/eventIsScolaire}}>&#10133; {{#i18n}}{{selectActionKey}}{{/i18n}}</button></form></td>
                 </tr>
               {{/favoritePlayers}}
             </tbody>
@@ -172,10 +172,26 @@
       && input.closest('.school-search').querySelector('.js-school-results');
   }
 
+  function selectButtonForSchool(hidden) {
+    if (!hidden || !hidden.id) return null;
+    var form = document.getElementById(hidden.getAttribute('form')) || hidden.form;
+    return form ? form.querySelector('.js-select') : null;
+  }
+
+  function syncSelectButton(hidden) {
+    var btn = selectButtonForSchool(hidden);
+    if (!btn) return;
+    var ready = !!(hidden.value && hidden.value !== '');
+    btn.disabled = !ready;
+    btn.classList.toggle('btn-primary', ready);
+    btn.classList.toggle('btn-secondary', !ready);
+  }
+
   function selectSchool(input, hidden, row, panel) {
     hidden.value = row.id;
     input.value = row.label || (row.name + (row.commune ? ' — ' + row.commune : ''));
     hideResults(panel);
+    syncSelectButton(hidden);
   }
 
   function searchSchools(input) {
@@ -185,6 +201,7 @@
     var panel = resultsPanelFor(input);
     if (!hidden || !panel) return;
     hidden.value = '';
+    syncSelectButton(hidden);
     if (q.length < 2) {
       hideResults(panel);
       return;
@@ -193,7 +210,7 @@
       + '&department=' + encodeURIComponent(department || '')
       + '&type=' + encodeURIComponent(type || '')
       + '&limit=20';
-    fetch(url, { headers: { 'Accept': 'application/json' } })
+    fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
       .then(function (r) { return r.json(); })
       .then(function (rows) {
         hideAllResults();
@@ -252,10 +269,12 @@
         || document.querySelector('input[name="schoolId"][form="' + form.id + '"]');
       if (schoolInput && (!schoolInput.value || schoolInput.value === '')) {
         e.preventDefault();
-        alert('{{#i18n}}school.label{{/i18n}}');
+        alert('{{#i18n}}school.required{{/i18n}}');
       }
     });
   });
+
+  document.querySelectorAll('input[name="schoolId"]').forEach(syncSelectButton);
 })();
 </script>
 {{/eventIsScolaire}}

@@ -83,9 +83,7 @@ public class EventGroupApi {
             RequestContext.require().eventGroupDao().merge(eventGroup);
         }
 
-        AppContext.get().caches().getEvent().invalidateAll();
-        AppContext.get().caches().getAllEvents().invalidateAll();
-        AppContext.get().caches().getEventGroups().invalidateAll();
+        AppContext.get().caches().invalidateEventGroups();
 
         URI redirect = RequestContext.require().uriInfo().getBaseUriBuilder()
                 .path("eventgroup")
@@ -104,9 +102,7 @@ public class EventGroupApi {
         }
         // Do NOT cascade remove - manually delete without affecting related entities
         RequestContext.require().eventGroupDao().remove(eventGroup);
-        AppContext.get().caches().getEvent().invalidateAll();
-        AppContext.get().caches().getAllEvents().invalidateAll();
-        AppContext.get().caches().getEventGroups().invalidateAll();
+        AppContext.get().caches().invalidateEventGroups();
         return Response.ok().build();
     }
 
@@ -117,9 +113,7 @@ public class EventGroupApi {
         }
         // Do NOT cascade remove - manually delete without affecting related entities
         RequestContext.require().eventGroupDao().remove(eventGroup);
-        AppContext.get().caches().getEvent().invalidateAll();
-        AppContext.get().caches().getAllEvents().invalidateAll();
-        AppContext.get().caches().getEventGroups().invalidateAll();
+        AppContext.get().caches().invalidateEventGroups();
         return Response.seeOther(RequestContext.require().uriInfo().getBaseUriBuilder().path("admin/events").build())
                 .build();
     }

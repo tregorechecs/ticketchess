@@ -1,17 +1,9 @@
 package com.github.gcolin.event;
 
 import com.github.gcolin.auth.RequireRole;
-import com.github.gcolin.platform.RequestContext;
-import com.github.gcolin.event.EventOption;
-import com.github.gcolin.event.EventOptionType;
 import com.github.gcolin.auth.RoleCode;
-import com.github.gcolin.event.PapiUlploadService;
-import com.github.gcolin.event.PapiService;
-import com.github.gcolin.event.EventDao;
-import com.github.gcolin.event.EventOptionDao;
-import com.github.gcolin.event.EventCache;
+import com.github.gcolin.platform.RequestContext;
 import com.github.gcolin.player.DisplayPlayer;
-import com.github.gcolin.registration.PlayerSubscriptionStatus;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -38,7 +30,7 @@ public class EventPapiApi {
     @RequireRole(RoleCode.ARBITRE)
     public Response papi(@PathParam("id") Integer eventId) {
         EventCache cache = RequestContext.require().eventDao().buildCache(eventId);
-        List<DisplayPlayer> players = filterCancelledPlayers(cache);
+        List<DisplayPlayer> players = new FfePapiPublishService().activePlayers(cache);
 
         File file;
         try {
@@ -69,62 +61,6 @@ public class EventPapiApi {
     @RequireRole(RoleCode.ARBITRE)
     @Produces(MediaType.TEXT_PLAIN)
     public Response uploadToFfe(@PathParam("id") Integer eventId) {
-        EventCache cache = RequestContext.require().eventDao().buildCache(eventId);
-        List<DisplayPlayer> players = filterCancelledPlayers(cache);
-
-        String login = getOption(eventId, EventOptionType.FFE_ID);
-        String password = getOption(eventId, EventOptionType.FFE_PASSWORD);
-        if (login == null || login.isBlank() || password == null || password.isBlank()) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity("FFE_ID ou FFE_PASSWORD manquant dans les options de l'evenement")
-                    .type(MediaType.TEXT_PLAIN)
-                    .build();
-        }
-
-        File file;
-        try {
-            file = RequestContext.require().papiService().generatePapiFile(cache.event, players);
-        } catch (IOException e) {
-            logger.error(e.toString(), e);
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                    .entity("Impossible de generer le fichier PAPI")
-                    .type(MediaType.TEXT_PLAIN)
-                    .build();
-        }
-
-        try {
-            RequestContext.require().papiUlploadService().upload(login, password, file.toPath());
-            return Response.ok("Upload PAPI termine").type(MediaType.TEXT_PLAIN).build();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            logger.error(e.toString(), e);
-            return Response.status(Response.Status.BAD_GATEWAY)
-                    .entity("Upload PAPI interrompu")
-                    .type(MediaType.TEXT_PLAIN)
-                    .build();
-        } catch (IOException | WebApplicationException e) {
-            logger.error(e.toString(), e);
-            String message = e.getMessage() == null || e.getMessage().isBlank() ? "Echec upload PAPI" : e.getMessage();
-            return Response.status(Response.Status.BAD_GATEWAY)
-                    .entity(message)
-                    .type(MediaType.TEXT_PLAIN)
-                    .build();
-        } finally {
-            file.delete();
-        }
-    }
-
-    private String getOption(Integer eventId, EventOptionType optionType) {
-        EventOption option = RequestContext.require().eventOptionDao().findByEventIdAndOptionType(eventId, optionType);
-        return option == null ? null : option.getValue();
-    }
-
-    private List<DisplayPlayer> filterCancelledPlayers(EventCache cache) {
-        if (cache.players == null) {
-            return List.of();
-        }
-        return cache.players.stream()
-                .filter(player -> player.getStatus() != PlayerSubscriptionStatus.CANCELLED)
-                .toList();
+        return new FfePapiPublishService().uploadToFfeResponse(eventId);
     }
 }

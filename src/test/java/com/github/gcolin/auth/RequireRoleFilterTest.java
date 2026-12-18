@@ -95,8 +95,51 @@ class RequireRoleFilterTest {
         return info;
     }
 
+    @Test
+    void filterShouldRejectOrgAdminWhenPlatformOnly() throws Exception {
+        RequireRole platformOnly = PlatformResource.class.getAnnotation(RequireRole.class);
+        EnforceRoleFilter filter = new EnforceRoleFilter(platformOnly);
+        ContainerRequestContext ctx = mock(ContainerRequestContext.class);
+
+        LoggedUser user = mock(LoggedUser.class);
+        when(user.getEmail()).thenReturn("org-super@example.com");
+        when(user.hasRole(RoleCode.ADMIN)).thenReturn(true);
+        when(user.isPlatformAdmin()).thenReturn(false);
+
+        try (TestContext ignored = TestContext.open(user)) {
+            filter.filter(ctx);
+        }
+
+        ArgumentCaptor<Response> captor = ArgumentCaptor.forClass(Response.class);
+        verify(ctx).abortWith(captor.capture());
+        assertEquals(403, captor.getValue().getStatus());
+    }
+
+    @Test
+    void filterShouldAllowPlatformAdminWhenPlatformOnly() throws Exception {
+        RequireRole platformOnly = PlatformResource.class.getAnnotation(RequireRole.class);
+        EnforceRoleFilter filter = new EnforceRoleFilter(platformOnly);
+        ContainerRequestContext ctx = mock(ContainerRequestContext.class);
+
+        LoggedUser user = mock(LoggedUser.class);
+        when(user.getEmail()).thenReturn("root@example.com");
+        when(user.hasRole(RoleCode.ADMIN)).thenReturn(true);
+        when(user.isPlatformAdmin()).thenReturn(true);
+
+        try (TestContext ignored = TestContext.open(user)) {
+            filter.filter(ctx);
+        }
+
+        verify(ctx, never()).abortWith(any(Response.class));
+    }
+
     @RequireRole(RoleCode.TRESORIER)
     static class SampleResource {
+        public void page() {}
+    }
+
+    @RequireRole(value = RoleCode.ADMIN, platformOnly = true)
+    static class PlatformResource {
         public void page() {}
     }
 

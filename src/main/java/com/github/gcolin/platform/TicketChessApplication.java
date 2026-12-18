@@ -8,6 +8,7 @@ import com.github.gcolin.auth.LoggedUsersApi;
 import com.github.gcolin.auth.LoginApi;
 import com.github.gcolin.auth.LogoutApi;
 import com.github.gcolin.auth.OauthCallbackApi;
+import com.github.gcolin.auth.OauthStartApi;
 import com.github.gcolin.auth.RequireRoleFeature;
 import com.github.gcolin.auth.UserAuthorizationApi;
 import com.github.gcolin.organisation.OrganisationAdminApi;
@@ -49,12 +50,14 @@ public class TicketChessApplication extends ResourceConfig {
         register(LoggedUserTrackerFilter.class);
         register(UriInfoCaptureFilter.class);
         register(RequireRoleFeature.class);
+        register(RateLimitFeature.class);
         register(LoggedOnlyFilter.class);
         register(AuthSim.class);
         register(HomeApi.class);
         register(MentionApi.class);
         register(AdminApi.class);
         register(AdminMailApi.class);
+        register(AdminCronsApi.class);
         register(DashboardApi.class);
         register(LogoApi.class);
         register(BackgroundApi.class);
@@ -64,6 +67,7 @@ public class TicketChessApplication extends ResourceConfig {
         register(LogoutApi.class);
         register(LogAsApi.class);
         register(LoggedUsersApi.class);
+        register(OauthStartApi.class);
         register(OauthCallbackApi.class);
         register(UserAuthorizationApi.class);
     }

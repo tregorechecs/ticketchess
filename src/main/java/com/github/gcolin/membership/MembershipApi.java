@@ -11,20 +11,18 @@ import com.github.gcolin.membership.Membership;
 import com.github.gcolin.membership.MembershipOption;
 import com.github.gcolin.membership.MembershipOptionSubscription;
 import com.github.gcolin.membership.MembershipStatus;
+import com.github.gcolin.auth.AuthTokens;
 import com.github.gcolin.auth.RoleCode;
 import com.github.gcolin.membership.MembershipDao;
 import com.github.gcolin.platform.Caches;
-import com.github.gcolin.platform.Config;
 import com.github.gcolin.membership.MembershipOptionDao;
 import com.github.gcolin.membership.MembershipOptionSubscriptionDao;
 import com.github.gcolin.platform.BroadcastMail;
-import com.github.gcolin.platform.MailTemplate;
+import com.github.gcolin.platform.Mails;
 import com.github.gcolin.platform.SendMail;
-import io.jsonwebtoken.Jwts;
 import jakarta.ws.rs.Consumes;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.Date;
 import jakarta.ws.rs.FormParam;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -620,9 +618,7 @@ public class MembershipApi {
 
         try {
             BroadcastMail mail = buildConfirmationMail(membership);
-            AppContext.get().config().applyOrg(mail);
-            String html = new MailTemplate().render(mail.getTemplate(), mail);
-            return Response.ok(html, MediaType.TEXT_HTML).build();
+            return Response.ok(Mails.renderHtml(mail), MediaType.TEXT_HTML).build();
         } catch (Exception e) {
             logger.error("Failed to render membership mail preview for {}: {}", id, e.getMessage());
             return Response.serverError()
@@ -670,13 +666,11 @@ public class MembershipApi {
         String lastname = membership.getLastname() != null ? membership.getLastname() : "";
         String fullName = (firstname + " " + lastname).trim();
 
-        String jwt = Jwts.builder()
-                .subject(recipient)
-                .issuer(fullName.isEmpty() ? recipient : fullName)
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60 * 24 * 30))
-                .signWith(AppContext.get().config().getKeys(), Config.JWT_ALGORITHM)
-                .compact();
+        String jwt = AuthTokens.issue(
+                recipient,
+                fullName.isEmpty() ? recipient : fullName,
+                AuthTokens.TYP_MAGIC_LOGIN,
+                AuthTokens.DEFAULT_LOGIN_TTL_MS);
 
         String loginUrl = AppContext.get().config().getPublicBaseUrl()
                 + "/login?jwt=" + URLEncoder.encode(jwt, StandardCharsets.UTF_8)

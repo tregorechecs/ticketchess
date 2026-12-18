@@ -1,13 +1,13 @@
 package com.github.gcolin.auth;
 
-import com.github.gcolin.platform.Config;
 import com.github.gcolin.platform.MustacheHtml;
 import com.github.gcolin.platform.RequestContext;
 import com.github.gcolin.platform.AppContext;
 import com.github.gcolin.platform.Transactional;
-import io.jsonwebtoken.Jwts;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.ws.rs.FormParam;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.WebApplicationException;
@@ -15,24 +15,23 @@ import jakarta.ws.rs.core.NewCookie;
 import jakarta.ws.rs.core.Response;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
 @Path("auth-sim")
 public class AuthSim {
 
-    @GET
+    @POST
     @Path("logAs")
-    @RequireRole(RoleCode.ADMIN)
-    public Response logAs(@QueryParam("email") String email, @QueryParam("name") String name) {
+    @RequireRole(value = RoleCode.ADMIN, platformOnly = true)
+    public Response logAs(@FormParam("email") String email, @FormParam("name") String name) {
         requireImpersonationAllowed();
         return completeLogin(email, name, null);
     }
 
-    @GET
+    @POST
     @Path("as")
-    public Response loginAs(@QueryParam("email") String email, @QueryParam("state") String state) {
+    public Response loginAs(@FormParam("email") String email, @FormParam("state") String state) {
         requireDevAuthSim();
         AuthSimUsers.SimUser user = AppContext.get()
                 .authSimUsers()
@@ -60,27 +59,18 @@ public class AuthSim {
     }
 
     private Response completeLogin(String email, String name, String state) {
+        HttpServletRequest request = RequestContext.require().request();
+        AuthCookies.rotateSessionIfPresent(request);
         RequestContext.require().loggedUser().setEmail(email);
         RequestContext.require().loggedUser().setUsername(name);
         RequestContext.require().loggedUser().setLogged(true);
-        AppContext.get().caches().getDebtCache().invalidateAll();
-        AppContext.get().caches().getRoleCache().invalidateAll();
-        rememberAuthInSession(email);
+        AppContext.get().caches().invalidateUser(email);
+        if (request != null) {
+            request.getSession(true).setAttribute("auth.email", email);
+        }
 
-        String jwt = Jwts.builder()
-                .subject(email)
-                .issuer(name)
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60 * 24 * 30))
-                .signWith(AppContext.get().config().getKeys(), Config.JWT_ALGORITHM)
-                .compact();
-
-        NewCookie newCookie = new NewCookie.Builder("remember_me")
-                .httpOnly(true)
-                .maxAge(60 * 60 * 24 * 30)
-                .path("/")
-                .value(jwt)
-                .build();
+        String jwt = AuthTokens.issue(email, name, AuthTokens.TYP_SESSION, AuthTokens.DEFAULT_SESSION_TTL_MS);
+        NewCookie newCookie = AuthCookies.rememberMe(jwt);
 
         if (state != null && !state.isBlank()) {
             try {
@@ -94,13 +84,6 @@ public class AuthSim {
             }
         }
         return Response.seeOther(RequestContext.require().uriInfo().getBaseUri()).cookie(newCookie).build();
-    }
-
-    private void rememberAuthInSession(String email) {
-        HttpServletRequest request = RequestContext.require().request();
-        if (request != null) {
-            request.getSession(true).setAttribute("auth.email", email);
-        }
     }
 
     private void requireDevAuthSim() {

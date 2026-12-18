@@ -60,11 +60,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
-import org.commonmark.node.Node;
-import org.commonmark.parser.Parser;
-import org.commonmark.renderer.html.HtmlRenderer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.github.gcolin.platform.MarkdownHtml;
 import com.github.gcolin.platform.MustacheHtml;
 import com.github.gcolin.player.Player;
 
@@ -296,6 +294,7 @@ public class EventApi {
         if (sub == null) {
             throw new WebApplicationException("PlayerSubscription not found", Response.Status.NOT_FOUND);
         }
+        requireSubscriptionOwnerOrArbitre(sub);
 
         if (!sub.getEvent().getEventCollection().getId().equals(eventCollectionId)) {
             throw new WebApplicationException("EventCollection does not match", Response.Status.BAD_REQUEST);
@@ -313,77 +312,10 @@ public class EventApi {
         Map<String, Boolean> canSelectEvent = new HashMap<>();
         Map<String, String> ineligibleReason = new HashMap<>();
         for (Event event : sub.getEvent().getEventCollection().getEvents()) {
-            boolean canSelect = true;
-            String reasonKey = null;
-
-            // Get MIN_ELO and MAX_ELO options
-            List<EventOption> options = RequestContext.require().eventOptionDao().findByEventId(event.getId());
-            Integer minElo = null;
-            Integer maxElo = null;
-            Integer maxSubscriptions = null;
-
-            for (EventOption option : options) {
-                try {
-                    if (option.getOptionType() == EventOptionType.MIN_ELO) {
-                        minElo = Integer.parseInt(option.getValue());
-                    } else if (option.getOptionType() == EventOptionType.MAX_ELO) {
-                        maxElo = Integer.parseInt(option.getValue());
-                    } else if (option.getOptionType() == EventOptionType.MAX_SUBSCRIPTIONS) {
-                        maxSubscriptions = Integer.parseInt(option.getValue());
-                    }
-                } catch (NumberFormatException e) {
-                    logger.debug("Invalid ELO value for event {}: {}", event.getId(), option.getValue());
-                }
-            }
-
-            // Get player rating for this event type
-            String ratingStr = "0";
-            if (event.getEventType() == com.github.gcolin.event.EventType.RAPID
-                    || event.getEventType() == com.github.gcolin.event.EventType.SCOLAIRE) {
-                ratingStr = player.getRapidRating() != null ? player.getRapidRating() : "0";
-            } else if (event.getEventType() == com.github.gcolin.event.EventType.BLITZ) {
-                ratingStr = player.getBlitzRating() != null ? player.getBlitzRating() : "0";
-            } else {
-                ratingStr = player.getRating() != null ? player.getRating() : "0";
-            }
-            // Extract numeric part only (handles ratings like "1550F" or "1550N")
-            String numericRating = ratingStr.replaceAll("[^0-9]", "");
-            Integer playerRating = 0;
-            try {
-                playerRating = Integer.parseInt(numericRating.isEmpty() ? "0" : numericRating);
-            } catch (NumberFormatException e) {
-                logger.debug("Invalid player rating for {}: {}", sub.getNrFfe(), ratingStr);
-            }
-
-            // Check if rating is within range
-            if (minElo != null && playerRating < minElo) {
-                canSelect = false;
-                reasonKey = "eloTooLow";
-            }
-            if (maxElo != null && playerRating > maxElo) {
-                canSelect = false;
-                reasonKey = "eloTooHigh";
-            }
-
-            // Check if event has remaining subscriptions
-            if (maxSubscriptions != null && maxSubscriptions > 0) {
-                int currentCount = event.getSubscriptions() != null
-                        ? event.getSubscriptions().size()
-                        : 0;
-                if (currentCount >= maxSubscriptions) {
-                    canSelect = false;
-                    reasonKey = "eventFull";
-                }
-            }
-
-            // Keep current selection enabled even if it no longer matches constraints.
-            if (event.getId().equals(currentEventId)) {
-                canSelect = true;
-                reasonKey = null;
-            }
-
+            String reasonKey = eventSelectionIneligibilityReason(player, currentEventId, event);
+            boolean canSelect = reasonKey == null;
             canSelectEvent.put(String.valueOf(event.getId()), canSelect);
-            if (!canSelect && reasonKey != null) {
+            if (!canSelect) {
                 ineligibleReason.put(String.valueOf(event.getId()), reasonKey);
             }
         }
@@ -415,6 +347,7 @@ public class EventApi {
         if (sub == null) {
             throw new WebApplicationException("PlayerSubscription not found", Response.Status.NOT_FOUND);
         }
+        requireSubscriptionOwnerOrArbitre(sub);
 
         if (!sub.getEvent().getEventCollection().getId().equals(eventCollectionId)) {
             throw new WebApplicationException("EventCollection does not match", Response.Status.BAD_REQUEST);
@@ -425,13 +358,19 @@ public class EventApi {
             throw new WebApplicationException("Event not found or not in EventCollection", Response.Status.BAD_REQUEST);
         }
 
+        IPlayer player = RequestContext.require().find().player(sub.getNrFfe(), null);
+        if (player == null) {
+            throw new WebApplicationException("Player not found", Response.Status.NOT_FOUND);
+        }
+        if (!isEventSelectable(player, sub.getEvent().getId(), newEvent)) {
+            throw new WebApplicationException("Event not selectable for this player", Response.Status.BAD_REQUEST);
+        }
+
         // Update the subscription to point to the new event
         sub.setEvent(newEvent);
         RequestContext.require().playerSubscriptionDao().merge(sub);
 
-        // Invalidate AppContext.get().caches()
-        AppContext.get().caches().getEvent().invalidateAll();
-        AppContext.get().caches().getAllEvents().invalidateAll();
+        AppContext.get().caches().invalidateEventLists();
 
         URI uri = RequestContext.require().uriInfo().getBaseUriBuilder()
                 .path("event")
@@ -584,10 +523,7 @@ public class EventApi {
     @Produces(MediaType.TEXT_HTML)
     public Response previewDescription(
             @PathParam("id") Integer eventId, @FormParam("description") String description) {
-        Parser parser = Parser.builder().build();
-        Node document = parser.parse(description == null ? "" : description);
-        HtmlRenderer renderer = HtmlRenderer.builder().escapeHtml(true).build();
-        return Response.ok(renderer.render(document), MediaType.TEXT_HTML).build();
+        return Response.ok(MarkdownHtml.toHtml(description), MediaType.TEXT_HTML).build();
     }
 
     @POST
@@ -617,7 +553,8 @@ public class EventApi {
             @FormParam("maxSubscriptions") String maxSubscriptions,
             @FormParam("schoolDepartment") String schoolDepartment,
             @FormParam("schoolType") String schoolType,
-            @FormParam("pointage") String pointage) {
+            @FormParam("pointage") String pointage,
+            @FormParam("autoUploadPapi") String autoUploadPapi) {
         if (descriptionOnly) {
             if (eventId != null) {
                 RequestContext.require().eventDao().updateDescription(eventId, description);
@@ -631,6 +568,8 @@ public class EventApi {
                         eventId, EventOptionType.FFE_PASSWORD, ffePassword != null ? ffePassword : "");
                 RequestContext.require().eventOptionDao().setOption(
                         eventId, EventOptionType.POINTAGE, "1".equals(pointage) ? "1" : "0");
+                RequestContext.require().eventOptionDao().setOption(
+                        eventId, EventOptionType.AUTO_UPLOAD_PAPI, "1".equals(autoUploadPapi) ? "1" : "0");
             }
         } else {
             eventId = RequestContext.require().eventDao().saveEvent(
@@ -651,8 +590,7 @@ public class EventApi {
                     schoolDepartment,
                     schoolType);
         }
-        AppContext.get().caches().getEvent().invalidateAll();
-        AppContext.get().caches().getAllEvents().invalidateAll();
+        AppContext.get().caches().invalidateEventLists();
         URI uri = RequestContext.require().uriInfo().getBaseUriBuilder()
                 .path("event")
                 .path(eventId.toString())
@@ -670,11 +608,11 @@ public class EventApi {
         return options;
     }
 
-    @GET
+    @POST
     @Path("{id:\\d+}/pointe")
     @LoggedOnly
     public Response pointe(
-            @PathParam("id") Integer eventId, @QueryParam("subId") Integer subId) {
+            @PathParam("id") Integer eventId, @FormParam("subId") Integer subId) {
         if (subId == null) {
             throw new WebApplicationException("subId is required", Response.Status.BAD_REQUEST);
         }
@@ -703,10 +641,10 @@ public class EventApi {
         return Response.seeOther(uri).build();
     }
 
-    @GET
+    @POST
     @Path("{id:\\d+}/unregister")
     @LoggedOnly
-    public Response unregister(@PathParam("id") Integer eventId, @QueryParam("nrffe") String nrffe)
+    public Response unregister(@PathParam("id") Integer eventId, @FormParam("nrffe") String nrffe)
             throws IOException {
         if (nrffe == null || nrffe.isBlank()) {
             throw new WebApplicationException("nrffe is required", Response.Status.BAD_REQUEST);
@@ -739,12 +677,12 @@ public class EventApi {
         return Response.seeOther(uri).build();
     }
 
-    @GET
+    @POST
     @Path("{id:\\d+}/unregister-pending")
     @LoggedOnly
     public Response unregisterPending(
             @PathParam("id") Integer eventId,
-            @QueryParam("nrffe") String nrffe) {
+            @FormParam("nrffe") String nrffe) {
         if (nrffe == null || nrffe.isBlank()) {
             throw new WebApplicationException("nrffe is required", Response.Status.BAD_REQUEST);
         }
@@ -762,10 +700,85 @@ public class EventApi {
         }
 
         RequestContext.require().playerPendingSubscriptionDao().remove(pending);
-        AppContext.get().caches().getEvent().invalidateAll();
-        AppContext.get().caches().getDebtCache().invalidateAll();
+        AppContext.get().caches().invalidateEventAndDebt();
 
         URI uri = RequestContext.require().uriInfo().getBaseUriBuilder().path("event").path("my").build();
         return Response.seeOther(uri).build();
+    }
+
+    private void requireSubscriptionOwnerOrArbitre(PlayerSubscription sub) {
+        LoggedUser user = RequestContext.require().loggedUser();
+        String email = user == null ? null : user.getEmail();
+        if (email != null
+                && (email.equalsIgnoreCase(sub.getCreationUser()) || user.hasRole(RoleCode.ARBITRE))) {
+            return;
+        }
+        throw new WebApplicationException(Response.Status.FORBIDDEN);
+    }
+
+    /** True when {@code target} is allowed for {@code player}, or is already the current event. */
+    boolean isEventSelectable(IPlayer player, Integer currentEventId, Event target) {
+        return eventSelectionIneligibilityReason(player, currentEventId, target) == null;
+    }
+
+    /**
+     * Returns an i18n reason key when {@code target} cannot be selected, or {@code null} when it can.
+     * The current event remains selectable even if constraints no longer match.
+     */
+    String eventSelectionIneligibilityReason(IPlayer player, Integer currentEventId, Event target) {
+        if (target == null || target.getId() == null) {
+            return "eventFull";
+        }
+        if (target.getId().equals(currentEventId)) {
+            return null;
+        }
+
+        List<EventOption> options = RequestContext.require().eventOptionDao().findByEventId(target.getId());
+        Integer minElo = null;
+        Integer maxElo = null;
+        Integer maxSubscriptions = null;
+        for (EventOption option : options) {
+            try {
+                if (option.getOptionType() == EventOptionType.MIN_ELO) {
+                    minElo = Integer.parseInt(option.getValue());
+                } else if (option.getOptionType() == EventOptionType.MAX_ELO) {
+                    maxElo = Integer.parseInt(option.getValue());
+                } else if (option.getOptionType() == EventOptionType.MAX_SUBSCRIPTIONS) {
+                    maxSubscriptions = Integer.parseInt(option.getValue());
+                }
+            } catch (NumberFormatException e) {
+                logger.debug("Invalid ELO value for event {}: {}", target.getId(), option.getValue());
+            }
+        }
+
+        String ratingStr = "0";
+        if (target.getEventType() == EventType.RAPID || target.getEventType() == EventType.SCOLAIRE) {
+            ratingStr = player.getRapidRating() != null ? player.getRapidRating() : "0";
+        } else if (target.getEventType() == EventType.BLITZ) {
+            ratingStr = player.getBlitzRating() != null ? player.getBlitzRating() : "0";
+        } else if (player.getRating() != null) {
+            ratingStr = player.getRating();
+        }
+        String numericRating = ratingStr.replaceAll("[^0-9]", "");
+        int playerRating = 0;
+        try {
+            playerRating = Integer.parseInt(numericRating.isEmpty() ? "0" : numericRating);
+        } catch (NumberFormatException e) {
+            logger.debug("Invalid player rating: {}", ratingStr);
+        }
+
+        if (minElo != null && playerRating < minElo) {
+            return "eloTooLow";
+        }
+        if (maxElo != null && playerRating > maxElo) {
+            return "eloTooHigh";
+        }
+        if (maxSubscriptions != null && maxSubscriptions > 0) {
+            int currentCount = target.getSubscriptions() != null ? target.getSubscriptions().size() : 0;
+            if (currentCount >= maxSubscriptions) {
+                return "eventFull";
+            }
+        }
+        return null;
     }
 }

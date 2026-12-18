@@ -69,7 +69,7 @@ public class RegisterToClubPaymentTest extends PlaywrightBaseTest {
         page.locator("#paynow-membership").click();
         assertEquals(BASE_URL + "/payment/membership/sim", getBaseUrl(page.url()));
         assertThat(page.locator("main")).containsText("Statut du Paiement");
-        page.locator("a:has-text('Paiement Accepté')").click();
+        page.locator("button[type='submit']:has-text('Paiement Accepté')").click();
         assertEquals(BASE_URL + "/club-register", getBaseUrl(page.url()));
         assertThat(page.locator(".alert-success")).containsText("Paiement");
 

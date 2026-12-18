@@ -45,6 +45,14 @@ public class EnforceRoleFilter implements ContainerRequestFilter {
             return;
         }
 
+        if (requiredRole.platformOnly() && !user.isPlatformAdmin()) {
+            requestContext.abortWith(Response.status(Response.Status.FORBIDDEN)
+                    .entity("platform admin required")
+                    .type(MediaType.TEXT_PLAIN)
+                    .build());
+            return;
+        }
+
         RoleCode role = requiredRole.value();
         RoleCode[] alternatives = requiredRole.or();
         boolean allowed = user.hasRole(role)

@@ -356,7 +356,7 @@ class EventApiTest extends ApiTestBase {
 
             Response response = api.postEventEdit(
                     true, false, 9, "desc", null, null, null, null, null, null, null, null, null, null, null, null,
-                    null, null, null, null, null, null, null, null);
+                    null, null, null, null, null, null, null, null, null);
 
             assertEquals(303, response.getStatus());
             assertEquals(URI.create("http://localhost:8080/event/9/edit?success=save"), response.getLocation());
@@ -389,13 +389,14 @@ class EventApiTest extends ApiTestBase {
 
             Response response = api.postEventEdit(
                     false, true, 11, null, "login", null, null, "pwd", null, null, null, null, null, null, null,
-                    null, null, null, null, null, null, null, null, "1");
+                    null, null, null, null, null, null, null, null, "1", "1");
 
             assertEquals(303, response.getStatus());
             assertEquals(URI.create("http://localhost:8080/event/11/edit?success=save"), response.getLocation());
             verify(optionDao).setOption(11, EventOptionType.FFE_ID, "login");
             verify(optionDao).setOption(11, EventOptionType.FFE_PASSWORD, "pwd");
             verify(optionDao).setOption(11, EventOptionType.POINTAGE, "1");
+            verify(optionDao).setOption(11, EventOptionType.AUTO_UPLOAD_PAPI, "1");
         }
     }
 
@@ -631,6 +632,114 @@ class EventApiTest extends ApiTestBase {
             assertEquals(1, pendingEvents.size());
             DisplayPlayer pendingPlayer = pendingEvents.get(0).getPlayers().get(0);
             assertEquals(1, pendingPlayer.getPendingQueueAhead());
+        }
+    }
+
+    @Test
+    void updateEventCollectionVariantShouldRejectIneligibleTarget() throws Exception {
+        EventApi api = new EventApi();
+        PlayerSubscriptionDao subDao = mock(PlayerSubscriptionDao.class);
+        EventDao eventDao = mock(EventDao.class);
+        EventOptionDao optionDao = mock(EventOptionDao.class);
+        Find find = mock(Find.class);
+        LoggedUser user = mock(LoggedUser.class);
+
+        EventCollection collection = new EventCollection();
+        collection.setId(7);
+
+        Event current = new Event();
+        current.setId(1);
+        current.setEventCollection(collection);
+        current.setEventType(EventType.STANDARD);
+
+        Event target = new Event();
+        target.setId(2);
+        target.setEventCollection(collection);
+        target.setEventType(EventType.STANDARD);
+        target.setSubscriptions(List.of());
+
+        PlayerSubscription sub = new PlayerSubscription();
+        sub.setId(10);
+        sub.setEvent(current);
+        sub.setNrFfe("A1");
+        sub.setCreationUser("owner@test.com");
+
+        IPlayer player = mock(IPlayer.class);
+        when(player.getRating()).thenReturn("1000");
+
+        EventOption minElo = new EventOption();
+        minElo.setOptionType(EventOptionType.MIN_ELO);
+        minElo.setValue("1500");
+
+        when(subDao.find(10)).thenReturn(sub);
+        when(eventDao.find(2)).thenReturn(target);
+        when(optionDao.findByEventId(2)).thenReturn(List.of(minElo));
+        when(find.player("A1", null)).thenReturn(player);
+        when(user.getEmail()).thenReturn("owner@test.com");
+
+        try (TestContext tc = TestContext.open(app -> app.setCaches(new Caches()), ctx -> {
+            ctx.setPlayerSubscriptionDao(subDao);
+            ctx.setEventDao(eventDao);
+            ctx.setEventOptionDao(optionDao);
+            ctx.setFind(find);
+            ctx.setLoggedUser(user);
+        })) {
+            WebApplicationException ex = assertThrows(
+                    WebApplicationException.class, () -> api.updateEventCollectionVariant(10, 7, 2));
+            assertEquals(400, ex.getResponse().getStatus());
+        }
+    }
+
+    @Test
+    void updateEventCollectionVariantShouldAllowEligibleTarget() throws Exception {
+        EventApi api = new EventApi();
+        PlayerSubscriptionDao subDao = mock(PlayerSubscriptionDao.class);
+        EventDao eventDao = mock(EventDao.class);
+        EventOptionDao optionDao = mock(EventOptionDao.class);
+        Find find = mock(Find.class);
+        LoggedUser user = mock(LoggedUser.class);
+
+        EventCollection collection = new EventCollection();
+        collection.setId(7);
+
+        Event current = new Event();
+        current.setId(1);
+        current.setEventCollection(collection);
+        current.setEventType(EventType.STANDARD);
+
+        Event target = new Event();
+        target.setId(2);
+        target.setEventCollection(collection);
+        target.setEventType(EventType.STANDARD);
+        target.setSubscriptions(List.of());
+
+        PlayerSubscription sub = new PlayerSubscription();
+        sub.setId(10);
+        sub.setEvent(current);
+        sub.setNrFfe("A1");
+        sub.setCreationUser("owner@test.com");
+
+        IPlayer player = mock(IPlayer.class);
+        when(player.getRating()).thenReturn("1600");
+
+        when(subDao.find(10)).thenReturn(sub);
+        when(eventDao.find(2)).thenReturn(target);
+        when(optionDao.findByEventId(2)).thenReturn(List.of());
+        when(find.player("A1", null)).thenReturn(player);
+        when(user.getEmail()).thenReturn("owner@test.com");
+
+        try (TestContext tc = TestContext.open(app -> app.setCaches(new Caches()), ctx -> {
+            ctx.setPlayerSubscriptionDao(subDao);
+            ctx.setEventDao(eventDao);
+            ctx.setEventOptionDao(optionDao);
+            ctx.setFind(find);
+            ctx.setLoggedUser(user);
+        })) {
+            RequestContext.require().setUriInfo(mockUriInfo(URI.create("http://localhost:8080/event/my?success=changed")));
+            Response response = api.updateEventCollectionVariant(10, 7, 2);
+            assertEquals(303, response.getStatus());
+            verify(subDao).merge(sub);
+            assertEquals(target, sub.getEvent());
         }
     }
 

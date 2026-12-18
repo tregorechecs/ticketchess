@@ -80,6 +80,8 @@ class ConfigOauthTest {
         config.applyRuntime();
 
         assertEquals("https://oauth2.example.org/oauth/logout", config.getOauthLogoutUrl());
+        assertEquals("https://oauth2.example.org/.well-known/jwks.json", config.getOauthJwksUrl());
+        assertEquals("https://oauth2.example.org", config.getOauthIssuer());
     }
 
     @Test

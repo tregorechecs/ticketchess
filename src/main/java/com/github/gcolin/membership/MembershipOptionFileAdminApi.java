@@ -1,5 +1,6 @@
 package com.github.gcolin.membership;
 
+import com.github.gcolin.auth.AuthTokens;
 import com.github.gcolin.auth.LoggedUser;
 import com.github.gcolin.platform.RequestContext;
 import com.github.gcolin.platform.AppContext;
@@ -8,11 +9,9 @@ import com.github.gcolin.auth.RoleCode;
 import com.github.gcolin.club.ClubSeasonFilter;
 import com.github.gcolin.club.SeasonScope;
 import com.github.gcolin.platform.BroadcastMail;
-import com.github.gcolin.platform.Config;
+import com.github.gcolin.platform.Mails;
 import com.github.gcolin.platform.MustacheHtml;
-import com.github.gcolin.platform.MailTemplate;
 import com.github.gcolin.platform.SendMail;
-import io.jsonwebtoken.Jwts;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.FormParam;
 import jakarta.ws.rs.GET;
@@ -24,7 +23,6 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.core.StreamingOutput;
 import jakarta.ws.rs.core.UriBuilder;
 import jakarta.ws.rs.core.UriInfo;
 import java.io.IOException;
@@ -32,17 +30,13 @@ import java.io.InputStream;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.commonmark.node.Node;
-import org.commonmark.parser.Parser;
-import org.commonmark.renderer.html.HtmlRenderer;
+import com.github.gcolin.platform.MarkdownHtml;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -163,17 +157,7 @@ public class MembershipOptionFileAdminApi {
             throw new jakarta.ws.rs.NotFoundException("File not found");
         }
         try {
-            var path = AppContext.get().membershipOptionFileService().resolveStoredFile(file);
-            if (!Files.isRegularFile(path)) {
-                throw new jakarta.ws.rs.NotFoundException("Stored file missing");
-            }
-            String contentType = file.getContentType() != null ? file.getContentType() : "application/octet-stream";
-            String encodedName = URLEncoder.encode(file.getOriginalName(), StandardCharsets.UTF_8).replace("+", "%20");
-            StreamingOutput stream = output -> Files.copy(path, output);
-            return Response.ok(stream)
-                    .type(contentType)
-                    .header("Content-Disposition", "attachment; filename*=UTF-8''" + encodedName)
-                    .build();
+            return AppContext.get().membershipOptionFileService().buildDownloadResponse(file);
         } catch (WebApplicationException e) {
             throw e;
         } catch (Exception e) {
@@ -216,9 +200,7 @@ public class MembershipOptionFileAdminApi {
         MembershipOption option = file.getMembershipOption();
         try {
             BroadcastMail mail = buildBroadcastMail(file, option, body, "NOM Prénom", null);
-            AppContext.get().config().applyOrg(mail);
-            String html = new MailTemplate().render(mail.getTemplate(), mail);
-            return Response.ok(html, MediaType.TEXT_HTML).build();
+            return Response.ok(Mails.renderHtml(mail), MediaType.TEXT_HTML).build();
         } catch (Exception e) {
             logger.error("Failed to render membership option file mail preview for {}: {}", fileId, e.getMessage());
             return Response.serverError().build();
@@ -268,14 +250,10 @@ public class MembershipOptionFileAdminApi {
             String markdownBody,
             String playerName,
             String emailAddress) {
-        Parser parser = Parser.builder().build();
-        Node document = parser.parse(markdownBody == null ? "" : markdownBody);
-        HtmlRenderer renderer = HtmlRenderer.builder().escapeHtml(true).build();
-
         BroadcastMail mail = new BroadcastMail();
         mail.setEventName(option.getOptionValue() != null ? option.getOptionValue() : "Fichier partagé");
         mail.setName(playerName);
-        mail.setBody(renderer.render(document));
+        mail.setBody(MarkdownHtml.toHtml(markdownBody));
         mail.setHeaderBackgroundColor("#0f766e");
         mail.setHeaderTextColor("#ffffff");
         mail.setHeaderIcon("📁");
@@ -290,13 +268,8 @@ public class MembershipOptionFileAdminApi {
 
     private String loginUrlFor(String email, Integer fileId, String playerName) {
         String issuer = playerName != null && !playerName.isBlank() ? playerName : email;
-        String jwt = Jwts.builder()
-                .subject(email.trim())
-                .issuer(issuer)
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60 * 24 * 30))
-                .signWith(AppContext.get().config().getKeys(), Config.JWT_ALGORITHM)
-                .compact();
+        String jwt = AuthTokens.issue(
+                email.trim(), issuer, AuthTokens.TYP_MAGIC_LOGIN, AuthTokens.DEFAULT_LOGIN_TTL_MS);
         String redirect = "/club-register#" + SHARED_FILES_ANCHOR_PREFIX + fileId;
         return baseUrl()
                 + "/login?jwt="

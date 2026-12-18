@@ -1,100 +1,70 @@
 package com.github.gcolin.platform;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.container.ContainerRequestContext;
-import jakarta.ws.rs.container.ContainerResponseContext;
-import jakarta.ws.rs.container.ResourceInfo;
-import jakarta.ws.rs.core.Response;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import java.lang.annotation.Annotation;
 import org.junit.jupiter.api.Test;
 
 class RateLimitFilterTest {
-    @Test
-    void skipsWithoutAnnotationOrForNonUnauthorizedResponse() throws Exception {
-        RateLimitFilter filter = filterFor("unlimited", "remote");
-        ContainerResponseContext response = response(200);
-        filter.filter(mock(ContainerRequestContext.class), response);
-        verify(response, never()).setStatus(anyInt());
-
-        filter = new RateLimitFilter();
-        inject(filter, "resourceInfo", null);
-        response = response(401);
-        filter.filter(mock(ContainerRequestContext.class), response);
-        verify(response, never()).setStatus(anyInt());
-    }
 
     @Test
-    void recordsAttemptsAndReturns429OnSecondUnauthorizedAttempt() throws Exception {
-        RateLimitFilter filter = filterFor("limited", "10.0.0.1");
-        ContainerRequestContext request = request(null, null, "10.0.0.1");
-        ContainerResponseContext response = response(401);
-        HttpServletRequest servlet = mock(HttpServletRequest.class);
-        when(servlet.getRemoteAddr()).thenReturn("10.0.0.1");
-        try (TestContext ignored = TestContext.open(servlet, null)) {
-            filter.filter(request, response);
-            verify(response, never()).setStatus(Response.Status.TOO_MANY_REQUESTS.getStatusCode());
-            filter.filter(request, response);
+    void abortsAfterMaxAttemptsFromSameRemoteAddr() throws Exception {
+        RateLimit limit = new RateLimit() {
+            @Override
+            public Class<? extends Annotation> annotationType() {
+                return RateLimit.class;
+            }
+
+            @Override
+            public int maxAttempts() {
+                return 2;
+            }
+
+            @Override
+            public int windowSeconds() {
+                return 60;
+            }
+        };
+
+        RateLimitFilter filter = new RateLimitFilter(limit);
+        HttpServletRequest servletRequest = mock(HttpServletRequest.class);
+        when(servletRequest.getRemoteAddr()).thenReturn("203.0.113.9");
+
+        try (TestContext ignored = TestContext.openRequest(ctx -> ctx.setRequest(servletRequest))) {
+            ContainerRequestContext first = mock(ContainerRequestContext.class);
+            filter.filter(first);
+            org.mockito.Mockito.verify(first, org.mockito.Mockito.never()).abortWith(org.mockito.ArgumentMatchers.any());
+
+            ContainerRequestContext second = mock(ContainerRequestContext.class);
+            filter.filter(second);
+            org.mockito.Mockito.verify(second, org.mockito.Mockito.never()).abortWith(org.mockito.ArgumentMatchers.any());
+
+            ContainerRequestContext third = mock(ContainerRequestContext.class);
+            org.mockito.ArgumentCaptor<jakarta.ws.rs.core.Response> captor =
+                    org.mockito.ArgumentCaptor.forClass(jakarta.ws.rs.core.Response.class);
+            filter.filter(third);
+            org.mockito.Mockito.verify(third).abortWith(captor.capture());
+            assertEquals(429, captor.getValue().getStatus());
         }
-        verify(response).setStatus(429);
-        verify(response).setEntity("Too many failed attempts. Please try again later.");
     }
 
     @Test
-    void prefersForwardedThenRealThenServletAndUnknownAddresses() throws Exception {
-        assert429ForHeaders("1.1.1.1, 2.2.2.2", null, "remote");
-        assert429ForHeaders(null, "2.2.2.2", "remote");
-        assert429ForHeaders(null, null, "3.3.3.3");
-        assert429ForHeaders(null, null, null);
-    }
-
-    private static void assert429ForHeaders(String forwarded, String real, String remote) throws Exception {
-        RateLimitFilter filter = filterFor("limited", remote);
-        ContainerRequestContext request = request(forwarded, real, remote);
-        ContainerResponseContext response = response(401);
-        HttpServletRequest servlet = mock(HttpServletRequest.class);
-        when(servlet.getRemoteAddr()).thenReturn(remote);
-        try (TestContext ignored = TestContext.open(servlet, null)) {
-            filter.filter(request, response);
-            filter.filter(request, response);
+    void featureFindsMethodAnnotation() throws Exception {
+        class Sample {
+            @RateLimit(maxAttempts = 1, windowSeconds = 10)
+            public void limited() {}
         }
-        verify(response).setStatus(429);
-    }
-
-    private static RateLimitFilter filterFor(String methodName, String remote) throws Exception {
-        RateLimitFilter filter = new RateLimitFilter();
-        ResourceInfo info = mock(ResourceInfo.class);
-        when(info.getResourceMethod()).thenReturn(DummyResource.class.getDeclaredMethod(methodName));
-        when(info.getResourceClass()).thenReturn((Class) DummyResource.class);
-        inject(filter, "resourceInfo", info);
-        return filter;
-    }
-
-    private static ContainerRequestContext request(String forwarded, String real, String remote) {
-        ContainerRequestContext request = mock(ContainerRequestContext.class);
-        when(request.getHeaderString("X-Forwarded-For")).thenReturn(forwarded);
-        when(request.getHeaderString("X-Real-IP")).thenReturn(real);
-        return request;
-    }
-
-    private static ContainerResponseContext response(int status) {
-        ContainerResponseContext response = mock(ContainerResponseContext.class);
-        when(response.getStatus()).thenReturn(status);
-        return response;
-    }
-
-    private static void inject(Object target, String name, Object value) throws Exception {
-        Field field = target.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(target, value);
-    }
-
-    static class DummyResource {
-        @RateLimit(maxAttempts = 2, windowSeconds = 60)
-        public void limited() {}
-        public void unlimited() {}
+        var resourceInfo = mock(jakarta.ws.rs.container.ResourceInfo.class);
+        when(resourceInfo.getResourceMethod()).thenReturn(Sample.class.getMethod("limited"));
+        when(resourceInfo.getResourceClass()).thenReturn((Class) Sample.class);
+        RateLimit found = RateLimitFeature.findRateLimit(resourceInfo);
+        assertEquals(1, found.maxAttempts());
+        assertEquals(10, found.windowSeconds());
+        assertNull(RateLimitFeature.findRateLimit(mock(jakarta.ws.rs.container.ResourceInfo.class)));
     }
 }

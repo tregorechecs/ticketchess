@@ -35,6 +35,13 @@ public class StateService {
     }
 
     public String getLogin() {
+        if (config.isOauthEnabled()) {
+            String contextPath = config.getRequestContextPath();
+            if (contextPath == null) {
+                contextPath = "";
+            }
+            return contextPath + "/oauth/start?state=" + getValue();
+        }
         return config.getLoginUrl() + getValue();
     }
 }

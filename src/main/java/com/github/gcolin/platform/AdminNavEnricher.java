@@ -158,6 +158,9 @@ final class AdminNavEnricher {
         if (path.startsWith("/admin/mail")) {
             return "adminNavMail";
         }
+        if (path.startsWith("/admin/crons")) {
+            return "adminNavCrons";
+        }
         if (path.startsWith("/admin/seasons") || path.startsWith("/season")) {
             return "adminNavSeasons";
         }

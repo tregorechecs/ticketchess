@@ -4,8 +4,6 @@ import com.github.gcolin.platform.Caches;
 import com.github.gcolin.platform.Config;
 import com.github.gcolin.payment.DebtService;
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.JwtException;
-import io.jsonwebtoken.Jwts;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.Serializable;
@@ -55,8 +53,7 @@ public class LoggedUser implements Serializable {
             request.getSession(false).setAttribute("auth.email", getEmail());
         }
         if (identityChanged) {
-            caches.getDebtCache().invalidateAll();
-            caches.getRoleCache().invalidateAll();
+            caches.invalidateUser(newEmail);
         }
     }
 
@@ -65,16 +62,11 @@ public class LoggedUser implements Serializable {
         if (cookies != null) {
             for (Cookie c : cookies) {
                 if ("remember_me".equals(c.getName())) {
-                    try {
-                        Claims claims = Jwts.parser()
-                                .verifyWith(config.getKeys())
-                                .build()
-                                .parseSignedClaims(c.getValue())
-                                .getPayload();
-                        return claims;
-                    } catch (JwtException e) {
-                        logger.error("jwt error", e);
+                    Claims claims = AuthTokens.parse(c.getValue(), AuthTokens.TYP_SESSION, config.getKeys());
+                    if (claims == null) {
+                        logger.debug("remember_me cookie rejected (invalid, expired, or wrong typ)");
                     }
+                    return claims;
                 }
             }
         }

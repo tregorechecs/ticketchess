@@ -31,8 +31,6 @@ import jakarta.ws.rs.core.UriInfo;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.net.URI;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -55,31 +53,29 @@ class ClubRegisterApiUnitTest {
         file.setMembershipOption(option);
         file.setOriginalName("my file.pdf");
         file.setContentType("application/pdf");
-        Path path = Files.createTempFile("club-register-test", ".pdf");
-        try {
-            when(files.findWithOption(1)).thenReturn(file);
-            when(memberships.findByUser("member@test.com")).thenReturn(List.of(membership));
-            when(subscriptions.findByMembershipIds(List.of(4))).thenReturn(List.of(subscription(option)));
-            when(service.resolveStoredFile(file)).thenReturn(path);
-            try (TestContext tc = TestContext.open(app -> {
-                app.setMembershipOptionFileService(service);
-            }, ctx -> {
-                ctx.setMembershipOptionFileDao(files);
-                ctx.setMembershipDao(memberships);
-                ctx.setMembershipOptionSubscriptionDao(subscriptions);
-                ctx.setLoggedUser(user);
-            })) {
-                Response response = api.downloadSharedFile(1);
-                assertEquals(200, response.getStatus());
-                assertEquals("application/pdf", response.getMediaType().toString());
-                assertEquals("attachment; filename*=UTF-8''my%20file.pdf",
-                        response.getHeaderString("Content-Disposition"));
+        when(files.findWithOption(1)).thenReturn(file);
+        when(memberships.findByUser("member@test.com")).thenReturn(List.of(membership));
+        when(subscriptions.findByMembershipIds(List.of(4))).thenReturn(List.of(subscription(option)));
+        when(service.buildDownloadResponse(file)).thenReturn(Response.ok("file")
+                .type("application/pdf")
+                .header("Content-Disposition", "attachment; filename*=UTF-8''my%20file.pdf")
+                .build());
+        try (TestContext tc = TestContext.open(app -> {
+            app.setMembershipOptionFileService(service);
+        }, ctx -> {
+            ctx.setMembershipOptionFileDao(files);
+            ctx.setMembershipDao(memberships);
+            ctx.setMembershipOptionSubscriptionDao(subscriptions);
+            ctx.setLoggedUser(user);
+        })) {
+            Response response = api.downloadSharedFile(1);
+            assertEquals(200, response.getStatus());
+            assertEquals("application/pdf", response.getMediaType().toString());
+            assertEquals("attachment; filename*=UTF-8''my%20file.pdf",
+                    response.getHeaderString("Content-Disposition"));
 
-                when(subscriptions.findByMembershipIds(List.of(4))).thenReturn(List.of());
-                assertThrowsStatus(403, () -> api.downloadSharedFile(1));
-            }
-        } finally {
-            Files.deleteIfExists(path);
+            when(subscriptions.findByMembershipIds(List.of(4))).thenReturn(List.of());
+            assertThrowsStatus(403, () -> api.downloadSharedFile(1));
         }
     }
 

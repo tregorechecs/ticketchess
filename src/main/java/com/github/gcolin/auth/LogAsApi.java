@@ -18,7 +18,7 @@ import java.util.TreeSet;
 import com.github.gcolin.platform.MustacheHtml;
 
 @Path("logas")
-@RequireRole(RoleCode.ADMIN)
+@RequireRole(value = RoleCode.ADMIN, platformOnly = true)
 public class LogAsApi {
 
     @GET

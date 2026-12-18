@@ -72,4 +72,17 @@ class StateServiceTest {
         String expected = "https://example.com/login?redirect=" + expectedValue;
         Assertions.assertEquals(expected, result);
     }
+
+    @Test
+    void testGetLoginUsesOauthStartWhenOauthEnabled() {
+        when(request.getRequestURI()).thenReturn("/event/5");
+        when(request.getQueryString()).thenReturn(null);
+        when(config.isOauthEnabled()).thenReturn(true);
+        when(config.getRequestContextPath()).thenReturn("");
+
+        String result = stateService.getLogin();
+
+        String expectedValue = Base64.getUrlEncoder().encodeToString("event/5".getBytes(StandardCharsets.UTF_8));
+        Assertions.assertEquals("/oauth/start?state=" + expectedValue, result);
+    }
 }

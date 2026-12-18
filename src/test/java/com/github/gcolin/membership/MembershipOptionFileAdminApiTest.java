@@ -149,8 +149,8 @@ class MembershipOptionFileAdminApiTest {
         subscription.setMembership(member);
         when(subscriptions.findByOptionId(1)).thenReturn(List.of(subscription));
         assertThrows(NotFoundException.class, () -> api.download(999));
-        when(service.resolveStoredFile(file)).thenReturn(temp.resolve("stored.pdf"));
-        java.nio.file.Files.writeString(temp.resolve("stored.pdf"), "file");
+        when(service.buildDownloadResponse(file)).thenReturn(
+                Response.ok("file").type("application/pdf").build());
         Response download = api.download(4);
         assertEquals(200, download.getStatus());
         assertEquals("application/pdf", download.getMediaType().toString());

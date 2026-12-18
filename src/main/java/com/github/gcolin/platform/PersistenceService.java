@@ -73,8 +73,33 @@ public class PersistenceService {
         ensureMembershipReductionColumn();
         ensureSchoolTables();
         ensureSubscriptionSchoolId();
+        ensureCronJobTable();
         ensureEventTypeOrdinalCheckConstraint();
         //backfillMembershipSeasonIdsAfterBootstrap();
+    }
+
+    private void ensureCronJobTable() {
+        try (Connection connection = dataSource.getConnection()) {
+            if (tableExists(connection, "cron_job")) {
+                return;
+            }
+            try (Statement st = connection.createStatement()) {
+                st.execute(
+                        "CREATE TABLE cron_job ("
+                                + "id VARCHAR(64) PRIMARY KEY,"
+                                + "enabled BOOLEAN NOT NULL DEFAULT FALSE,"
+                                + "hour_of_day INTEGER NOT NULL DEFAULT 3,"
+                                + "schedule_kind VARCHAR(32) NOT NULL,"
+                                + "last_run_at TIMESTAMP,"
+                                + "last_status VARCHAR(32),"
+                                + "last_message TEXT"
+                                + ")");
+            }
+            tableColumnsCache.remove("cron_job");
+            logger.info("Created cron_job table");
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to ensure cron_job table", e);
+        }
     }
 
     /**

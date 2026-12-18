@@ -203,7 +203,7 @@ public class Config {
         }
         Set<String> adminsset = new HashSet<String>();
         for (String admin : properties.getProperty("admins", "test@test.com").split(",")) {
-            String trim = admin.trim();
+            String trim = admin.trim().toLowerCase();
             if (!trim.isEmpty()) {
                 adminsset.add(trim);
             }
@@ -392,6 +392,48 @@ public class Config {
         return blankToNull(getProperty("oauth.userinfoUrl"));
     }
 
+    public String getOauthJwksUrl() {
+        String explicit = blankToNull(getProperty("oauth.jwksUrl"));
+        if (explicit != null) {
+            return explicit;
+        }
+        String auth = getOauthAuthorizationUrl();
+        if (auth == null) {
+            return null;
+        }
+        if (auth.contains("/protocol/openid-connect/auth")) {
+            return replaceAuthSuffix(auth, "/certs");
+        }
+        if (auth.endsWith("/oauth/authorize")) {
+            return auth.substring(0, auth.length() - "/oauth/authorize".length()) + "/.well-known/jwks.json";
+        }
+        if (auth.startsWith("https://accounts.google.com/")) {
+            return "https://www.googleapis.com/oauth2/v3/certs";
+        }
+        return null;
+    }
+
+    public String getOauthIssuer() {
+        String explicit = blankToNull(getProperty("oauth.issuer"));
+        if (explicit != null) {
+            return explicit;
+        }
+        String auth = getOauthAuthorizationUrl();
+        if (auth == null) {
+            return null;
+        }
+        if (auth.contains("/protocol/openid-connect/auth")) {
+            return auth.substring(0, auth.indexOf("/protocol/openid-connect/auth"));
+        }
+        if (auth.endsWith("/oauth/authorize")) {
+            return auth.substring(0, auth.length() - "/oauth/authorize".length());
+        }
+        if (auth.startsWith("https://accounts.google.com/")) {
+            return "https://accounts.google.com";
+        }
+        return null;
+    }
+
     public String getOauthScope() {
         return firstNonBlank(getProperty("oauth.scope"), "openid email profile");
     }
@@ -521,9 +563,28 @@ public class Config {
             throw new IllegalStateException(
                     "Production requires a custom jwt.key (at least 32 UTF-8 bytes, not a placeholder).");
         }
+        if (!hasExplicitAdmins()) {
+            throw new IllegalStateException(
+                    "Production requires an explicit admins property (not empty or test@test.com alone).");
+        }
     }
 
-    static boolean isTestEnvironment() {
+    boolean hasExplicitAdmins() {
+        String raw = platformProperty("admins");
+        if (raw == null || raw.isBlank()) {
+            return false;
+        }
+        Set<String> configured = new HashSet<>();
+        for (String admin : raw.split(",")) {
+            String trim = admin.trim().toLowerCase();
+            if (!trim.isEmpty()) {
+                configured.add(trim);
+            }
+        }
+        return !configured.isEmpty() && !(configured.size() == 1 && configured.contains("test@test.com"));
+    }
+
+    public static boolean isTestEnvironment() {
         return "true".equalsIgnoreCase(System.getProperty("test"))
                 || "true".equalsIgnoreCase(System.getenv("TICKETCHESS_TEST"));
     }

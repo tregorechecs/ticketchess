@@ -134,6 +134,10 @@
         <span class="admin-nav-label">{{#i18n}}page.adminMail{{/i18n}}</span>
       </a>
       {{/pageConfig.emailEnabled}}
+      <a class="admin-nav-link {{#adminNavCrons}}active{{/adminNavCrons}}" href="{{contextPath}}/admin/crons" title="{{#i18n}}page.adminCrons{{/i18n}}">
+        <i class="bi bi-clock-history" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}page.adminCrons{{/i18n}}</span>
+      </a>
       <a class="admin-nav-link {{#adminNavSeasons}}active{{/adminNavSeasons}}" href="{{contextPath}}/admin/seasons" title="{{#i18n}}page.seasons{{/i18n}}">
         <i class="bi bi-calendar-range" aria-hidden="true"></i>
         <span class="admin-nav-label">{{#i18n}}page.seasons{{/i18n}}</span>

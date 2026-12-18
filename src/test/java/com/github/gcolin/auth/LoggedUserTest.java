@@ -4,14 +4,14 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.gcolin.payment.DebtService;
 import com.github.gcolin.platform.Caches;
 import com.github.gcolin.platform.Config;
-import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.util.Collections;
-import java.util.Date;
 import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import javax.crypto.SecretKey;
 import org.junit.jupiter.api.Assertions;
@@ -111,14 +111,13 @@ public class LoggedUserTest {
         Mockito.when(config.getAdmins()).thenReturn(Collections.emptySet());
         Mockito.when(userAuthorizationDao.findActiveGlobalRoles("dev@test.com")).thenReturn(Collections.emptySet());
 
-        String jwt = Jwts.builder()
-                .subject("dev@test.com")
-                .issuer("Dev")
-                .claim("admin", true)
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60 * 24 * 30))
-                .signWith(config.getKeys(), Config.JWT_ALGORITHM)
-                .compact();
+        String jwt = AuthTokens.issue(
+                "dev@test.com",
+                "Dev",
+                AuthTokens.TYP_SESSION,
+                AuthTokens.DEFAULT_SESSION_TTL_MS,
+                Map.of("admin", true),
+                keys);
 
         Cookie[] cookies = {new Cookie("remember_me", jwt)};
         Mockito.when(request.getCookies()).thenReturn(cookies);
@@ -146,13 +145,8 @@ public class LoggedUserTest {
         Mockito.when(config.getKeys()).thenReturn(keys);
         Mockito.when(config.getAdmins()).thenReturn(Set.of("dev@test.com"));
 
-        String jwt = Jwts.builder()
-                .subject("dev@test.com")
-                .issuer("Dev")
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60 * 24 * 30))
-                .signWith(config.getKeys(), Config.JWT_ALGORITHM)
-                .compact();
+        String jwt = AuthTokens.issue(
+                "dev@test.com", "Dev", AuthTokens.TYP_SESSION, AuthTokens.DEFAULT_SESSION_TTL_MS, Map.of(), keys);
 
         Cookie[] cookies = {new Cookie("remember_me", jwt)};
         Mockito.when(request.getCookies()).thenReturn(cookies);
@@ -185,13 +179,13 @@ public class LoggedUserTest {
         Mockito.when(userAuthorizationDao.findActiveGlobalRoles("alice@example.com"))
                 .thenReturn(Collections.emptySet());
 
-        String jwt = Jwts.builder()
-                .subject("alice@example.com")
-                .issuer("Alice")
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60 * 24 * 30))
-                .signWith(config.getKeys(), Config.JWT_ALGORITHM)
-                .compact();
+        String jwt = AuthTokens.issue(
+                "alice@example.com",
+                "Alice",
+                AuthTokens.TYP_SESSION,
+                AuthTokens.DEFAULT_SESSION_TTL_MS,
+                Map.of(),
+                keys);
 
         Cookie[] cookies = {new Cookie("remember_me", jwt)};
         Mockito.when(request.getCookies()).thenReturn(cookies);
@@ -210,8 +204,34 @@ public class LoggedUserTest {
         Assertions.assertEquals(isAdmin, loggedUser.isAdmin());
         Assertions.assertEquals("alice@example.com", loggedUser.getEmail());
         Assertions.assertEquals("Alice", loggedUser.getUsername());
-        Mockito.verify(debtCache).invalidateAll();
+        Mockito.verify(caches).invalidateUser("alice@example.com");
         Mockito.verify(session).setAttribute("auth.email", "alice@example.com");
+    }
+
+    @Test
+    public void testRejectsDeskTicketAndMagicLoginInRememberMeCookie() {
+        SecretKey keys =
+                Keys.hmacShaKeyFor("9f3b2a8c5d4e7f1b2c9a0d6e3f1b4c7a8d2e5f9c1b0a3d6e4f7c8b9a2d1e6f3b".getBytes());
+        Mockito.when(config.getKeys()).thenReturn(keys);
+
+        String desk = AuthTokens.issue(
+                "desk@test.com",
+                "desk@test.com",
+                AuthTokens.TYP_DESK,
+                60_000,
+                Map.of("scope", AuthTokens.TYP_DESK),
+                keys);
+        String magic = AuthTokens.issue(
+                "magic@test.com", "Magic", AuthTokens.TYP_MAGIC_LOGIN, 60_000, Map.of(), keys);
+
+        for (String jwt : List.of(desk, magic)) {
+            Mockito.when(request.getCookies()).thenReturn(new Cookie[] {new Cookie("remember_me", jwt)});
+            loggedUser = new LoggedUser();
+            LoggedUser.wire(loggedUser, caches, debtService, request, config, roleResolver);
+            loggedUser.initFromCookies();
+            Assertions.assertFalse(loggedUser.isLogged());
+            Assertions.assertNull(loggedUser.getEmail());
+        }
     }
 
     @Test

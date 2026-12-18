@@ -16,7 +16,7 @@
       <div class="row g-4">
         <div class="col-lg-6">
           <div class="admin-table-panel mb-4">
-            <form method="get" action="{{contextPath}}/auth-sim/logAs">
+            <form method="post" action="{{contextPath}}/auth-sim/logAs">
               <div class="mb-3">
                 <label for="email" class="form-label">{{#i18n}}payment.email{{/i18n}}</label>
                 <input type="email" class="form-control" id="email" name="email" required>
@@ -35,13 +35,16 @@
             <h2 class="h5 mb-2">{{#i18n}}logas.knownUsers{{/i18n}}</h2>
             <div class="list-group list-group-flush" style="max-height: 24rem; overflow-y: auto;">
               {{#safeUsers}}
-              <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
-                 href="{{contextPath}}/auth-sim/logAs?email={{emailEncoded}}&name={{emailEncoded}}">
-                {{email}}
-                {{#admin}}
-                  <span class="badge bg-secondary">{{#i18n}}menu.admin{{/i18n}}</span>
-                {{/admin}}
-              </a>
+              <form method="post" action="{{contextPath}}/auth-sim/logAs" class="list-group-item list-group-item-action p-0 border-0">
+                <input type="hidden" name="email" value="{{email}}">
+                <input type="hidden" name="name" value="{{email}}">
+                <button type="submit" class="btn btn-link text-decoration-none text-body w-100 text-start d-flex justify-content-between align-items-center px-3 py-2">
+                  <span>{{email}}</span>
+                  {{#admin}}
+                    <span class="badge bg-secondary">{{#i18n}}menu.admin{{/i18n}}</span>
+                  {{/admin}}
+                </button>
+              </form>
               {{/safeUsers}}
             </div>
           </div>

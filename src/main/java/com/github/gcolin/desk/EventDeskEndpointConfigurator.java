@@ -1,11 +1,9 @@
 package com.github.gcolin.desk;
 
+import com.github.gcolin.auth.AuthTokens;
 import com.github.gcolin.platform.AppContext;
 import com.github.gcolin.platform.Config;
-import com.github.gcolin.desk.EventDeskService;
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.JwtException;
-import io.jsonwebtoken.Jwts;
 import jakarta.servlet.http.HttpSession;
 import jakarta.websocket.HandshakeResponse;
 import jakarta.websocket.server.HandshakeRequest;
@@ -23,10 +21,21 @@ public class EventDeskEndpointConfigurator extends ServerEndpointConfig.Configur
     private static final Logger logger = LoggerFactory.getLogger(EventDeskEndpointConfigurator.class);
 
     @Override
+    public boolean checkOrigin(String originHeaderValue) {
+        try {
+            return AppContext.get().eventDeskService().isAllowedOrigin(originHeaderValue);
+        } catch (RuntimeException e) {
+            logger.warn("desk websocket origin check failed: {}", e.toString());
+            return false;
+        }
+    }
+
+    @Override
     public void modifyHandshake(ServerEndpointConfig sec, HandshakeRequest request, HandshakeResponse response) {
         String email = null;
         boolean authorized = false;
         Integer eventId = extractEventId(request);
+        String origin = firstHeader(request, "Origin");
         try {
             Config config = AppContext.get().config();
             Claims ticketClaims = parseTicket(request, config);
@@ -55,7 +64,12 @@ public class EventDeskEndpointConfigurator extends ServerEndpointConfig.Configur
             }
 
             EventDeskService deskService = AppContext.get().eventDeskService();
-            authorized = email != null && deskService.hasDeskAccess(email);
+            boolean deskRole = email != null && deskService.hasDeskAccess(email);
+            boolean eventAllowed = eventId != null && deskService.canAccessEventFromOrigin(eventId, origin);
+            authorized = deskRole && eventAllowed;
+            if (authorized && sec.getUserProperties().get("allowedEventIds") == null) {
+                sec.getUserProperties().put("allowedEventIds", deskService.collectionEventIds(eventId));
+            }
         } catch (RuntimeException e) {
             logger.warn("desk websocket handshake auth failed: {}", e.toString());
             authorized = false;
@@ -64,9 +78,10 @@ public class EventDeskEndpointConfigurator extends ServerEndpointConfig.Configur
         sec.getUserProperties().put("authorized", authorized);
         if (!authorized) {
             logger.warn(
-                    "desk websocket unauthorized eventId={} email={} path={}",
+                    "desk websocket unauthorized eventId={} email={} origin={} path={}",
                     eventId,
                     email,
+                    origin,
                     request.getRequestURI());
         }
     }
@@ -136,16 +151,11 @@ public class EventDeskEndpointConfigurator extends ServerEndpointConfig.Configur
         if (ticket == null || ticket.isBlank()) {
             return null;
         }
-        try {
-            return Jwts.parser()
-                    .verifyWith(config.getKeys())
-                    .build()
-                    .parseSignedClaims(ticket)
-                    .getPayload();
-        } catch (JwtException e) {
-            logger.warn("invalid desk ticket: {}", e.toString());
-            return null;
+        Claims claims = AuthTokens.parse(ticket, AuthTokens.TYP_DESK);
+        if (claims == null) {
+            logger.warn("invalid desk ticket");
         }
+        return claims;
     }
 
     private String firstQueryParam(HandshakeRequest request, String name) {
@@ -164,6 +174,22 @@ public class EventDeskEndpointConfigurator extends ServerEndpointConfig.Configur
             }
         }
         return null;
+    }
+
+    private String firstHeader(HandshakeRequest request, String name) {
+        Map<String, List<String>> headers = request.getHeaders();
+        if (headers == null) {
+            return null;
+        }
+        List<String> values = headers.get(name);
+        if (values == null || values.isEmpty()) {
+            values = headers.get(name.toLowerCase());
+        }
+        if (values == null || values.isEmpty()) {
+            return null;
+        }
+        String value = values.get(0);
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private Claims parseCookieClaims(HandshakeRequest request, Config config) {
@@ -191,16 +217,11 @@ public class EventDeskEndpointConfigurator extends ServerEndpointConfig.Configur
                     } catch (IllegalArgumentException ignored) {
                         // keep raw token
                     }
-                    try {
-                        return Jwts.parser()
-                                .verifyWith(config.getKeys())
-                                .build()
-                                .parseSignedClaims(token)
-                                .getPayload();
-                    } catch (JwtException e) {
-                        logger.debug("jwt cookie rejected on desk websocket: {}", e.toString());
-                        return null;
+                    Claims claims = AuthTokens.parse(token, AuthTokens.TYP_SESSION);
+                    if (claims == null) {
+                        logger.debug("jwt cookie rejected on desk websocket");
                     }
+                    return claims;
                 }
             }
         }

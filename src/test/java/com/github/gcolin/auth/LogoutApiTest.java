@@ -10,7 +10,6 @@ import static org.mockito.Mockito.when;
 import com.github.gcolin.platform.Config;
 import com.github.gcolin.platform.RequestContext;
 import com.github.gcolin.platform.TestContext;
-import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.ws.rs.core.Response;
@@ -124,21 +123,23 @@ class LogoutApiTest {
     void logoutShouldIncludeIdTokenHintWhenPresent() throws Exception {
         LogoutApi api = new LogoutApi();
 
+        HttpSession session = mock(HttpSession.class);
         HttpServletRequest request = mock(HttpServletRequest.class);
         LoggedUser loggedUser = mock(LoggedUser.class);
         Config config = mock(Config.class);
+        ActiveLoggedUsers activeLoggedUsers = mock(ActiveLoggedUsers.class);
         UriInfo uriInfo = mock(UriInfo.class);
-        Claims claims = mock(Claims.class);
 
-        when(request.getSession(false)).thenReturn(null);
-        when(loggedUser.getClaims()).thenReturn(claims);
-        when(claims.getId()).thenReturn("eyJhbGciOiJSUzI1NiJ9.payload.sig");
+        when(request.getSession(false)).thenReturn(session);
+        when(session.getId()).thenReturn("session-id-456");
+        when(session.getAttribute(LogoutApi.SESSION_ID_TOKEN_ATTR))
+                .thenReturn("eyJhbGciOiJSUzI1NiJ9.payload.sig");
         when(config.getOauthLogoutUrl()).thenReturn("https://oauth2.example.org/oauth/logout");
         when(config.getPublicBaseUrl()).thenReturn("https://app.example.org");
 
         try (TestContext tc = TestContext.open(app -> {
             app.setConfig(config);
-            app.setActiveLoggedUsers(mock(ActiveLoggedUsers.class));
+            app.setActiveLoggedUsers(activeLoggedUsers);
         }, ctx -> {
             ctx.setLoggedUser(loggedUser);
         })) {
@@ -148,6 +149,8 @@ class LogoutApiTest {
             Response response = api.logout();
 
             assertEquals(303, response.getStatus());
+            verify(session).invalidate();
+            verify(activeLoggedUsers).remove("session-id-456");
             String location = response.getLocation().toString();
             assertTrue(location.contains("id_token_hint="
                     + URLEncoder.encode("eyJhbGciOiJSUzI1NiJ9.payload.sig", StandardCharsets.UTF_8)));

@@ -83,12 +83,15 @@ public class DatabaseApi {
         return file.getAbsolutePath() + " - " + iso + " - " + ServiceUtils.readable(file.length());
     }
 
-    @GET
+    @POST
     @Path("ffe/download")
     @RequireRole(RoleCode.ADMIN)
     public Response downloadAndExtractFfeDb() {
         try {
-            AppContext.get().luceneDb().downloadAndExtractFFeDb();
+            boolean downloaded = AppContext.get().luceneDb().downloadAndExtractFFeDb();
+            if (!downloaded) {
+                return Response.ok("PapiData déjà à jour (304 Not Modified)").build();
+            }
             AppContext.get().luceneDb().load(true);
             AppContext.get().caches().getEvent().invalidateAll();
             return Response.ok("Téléchargement, extraction et rechargement OK").build();
@@ -112,7 +115,7 @@ public class DatabaseApi {
         return file.getAbsolutePath() + " - " + iso + " - " + ServiceUtils.readable(file.length());
     }
 
-    @GET
+    @POST
     @Path("fide/download")
     @RequireRole(RoleCode.ADMIN)
     public Response downloadAndExtractFideDb() {
@@ -127,7 +130,7 @@ public class DatabaseApi {
         }
     }
 
-    @GET
+    @POST
     @Path("reload")
     @RequireRole(RoleCode.ADMIN)
     public Response reload() {

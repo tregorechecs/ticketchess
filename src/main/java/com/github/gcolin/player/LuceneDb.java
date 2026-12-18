@@ -40,6 +40,8 @@ import org.slf4j.LoggerFactory;
 
 public class LuceneDb {
 
+    static final String PAPI_HTTP_CACHE_FILE = "PapiData.http-cache";
+
     private IndexSearcher searcher;
     private Analyzer analyzer;
     private Logger logger = LoggerFactory.getLogger(this.getClass().getName());
@@ -55,12 +57,76 @@ public class LuceneDb {
         this.config = config;
     }
 
-    public synchronized void downloadAndExtractFFeDb() throws IOException {
+    /**
+     * Conditionally downloads FFE {@code PapiData.zip} (ETag / Last-Modified). Returns {@code true}
+     * when the archive was downloaded and extracted, {@code false} on HTTP 304 Not Modified.
+     */
+    public synchronized boolean downloadAndExtractFFeDb() throws IOException {
         String url = "https://www.echecs.asso.fr/Papi/PapiData.zip";
         File dbDir = new File(mdbFile).getAbsoluteFile().getParentFile();
-        // Stream unzip from the URL so we never keep PapiData.zip + Data.mdb in RAM/disk together.
-        logger.info("download and extract {}", url);
-        IOUtils.downloadAndUnzip(url, dbDir.getAbsolutePath());
+        Path cacheFile = dbDir.toPath().resolve(PAPI_HTTP_CACHE_FILE);
+        HttpCacheValidators cached = readHttpCache(cacheFile);
+        logger.info(
+                "download and extract {} (etag={}, lastModified={})",
+                url,
+                cached.etag(),
+                cached.lastModified());
+        ConditionalDownloadResult result = IOUtils.downloadAndUnzipConditional(
+                url, dbDir.getAbsolutePath(), cached.etag(), cached.lastModified());
+        if (result.downloaded()) {
+            writeHttpCache(cacheFile, result.etag(), result.lastModified());
+            logger.info("FFE PapiData extracted (etag={}, lastModified={})", result.etag(), result.lastModified());
+            return true;
+        }
+        logger.info("FFE PapiData not modified (304)");
+        return false;
+    }
+
+    Path papiHttpCacheFile() {
+        File dbDir = new File(mdbFile).getAbsoluteFile().getParentFile();
+        return dbDir.toPath().resolve(PAPI_HTTP_CACHE_FILE);
+    }
+
+    static HttpCacheValidators readHttpCache(Path cacheFile) throws IOException {
+        if (cacheFile == null || !Files.isRegularFile(cacheFile)) {
+            return HttpCacheValidators.empty();
+        }
+        String etag = null;
+        String lastModified = null;
+        for (String line : Files.readAllLines(cacheFile, StandardCharsets.UTF_8)) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("etag=")) {
+                etag = blankToNull(trimmed.substring("etag=".length()));
+            } else if (trimmed.startsWith("lastModified=")) {
+                lastModified = blankToNull(trimmed.substring("lastModified=".length()));
+            }
+        }
+        return new HttpCacheValidators(etag, lastModified);
+    }
+
+    static void writeHttpCache(Path cacheFile, String etag, String lastModified) throws IOException {
+        if (cacheFile == null) {
+            return;
+        }
+        Files.createDirectories(cacheFile.getParent());
+        StringBuilder out = new StringBuilder();
+        if (etag != null && !etag.isBlank()) {
+            out.append("etag=").append(etag.trim()).append('\n');
+        }
+        if (lastModified != null && !lastModified.isBlank()) {
+            out.append("lastModified=").append(lastModified.trim()).append('\n');
+        }
+        Files.writeString(cacheFile, out.toString(), StandardCharsets.UTF_8);
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    record HttpCacheValidators(String etag, String lastModified) {
+        static HttpCacheValidators empty() {
+            return new HttpCacheValidators(null, null);
+        }
     }
 
     public synchronized void downloadFideDB() throws IOException {
@@ -141,6 +207,18 @@ public class LuceneDb {
     private void rebuildIndexInProcess() throws IOException {
         logger.info("Building Lucene index in process");
         LuceneIndexBuilder.rebuild(config);
+    }
+
+    /**
+     * Downloads are done by the caller. Upserts FFE players/clubs into the existing index without a
+     * full rebuild (FIDE and other docs stay).
+     */
+    public synchronized FfeIncrementalStats applyIncrementalFfeUpdate() throws IOException {
+        close();
+        FfeIncrementalStats stats = LuceneIndexBuilder.incrementalFfeUpdate(config);
+        directory = FSDirectory.open(Paths.get(dir.getAbsolutePath()));
+        openForRead();
+        return stats;
     }
 
     private void openForRead() throws IOException {

@@ -626,11 +626,11 @@ public class PaymentApi {
         }
     }
 
-    @GET
+    @POST
     @Path("sim")
     @LoggedOnly
     @Transactional
-    public Response sim(@QueryParam("status") String status) {
+    public Response sim(@FormParam("status") String status) {
         if (!Config.isStripeCardEnabledForEvents(AppContext.get().config().getProperties())) {
             throw new WebApplicationException(Response.Status.FORBIDDEN);
         }
@@ -767,11 +767,11 @@ public class PaymentApi {
         }
     }
 
-    @GET
+    @POST
     @Path("membership/sim")
     @LoggedOnly
     @Transactional
-    public Response membershipSim(@QueryParam("status") String status) {
+    public Response membershipSim(@FormParam("status") String status) {
         if (!Config.isStripeCardEnabledForMemberships(AppContext.get().config().getProperties())) {
             throw new WebApplicationException(Response.Status.FORBIDDEN);
         }

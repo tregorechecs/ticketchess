@@ -11,7 +11,6 @@ import com.github.gcolin.membership.MembershipOption;
 import com.github.gcolin.membership.MembershipOptionAccessRule;
 import com.github.gcolin.membership.MembershipOptionFile;
 import com.github.gcolin.membership.MembershipOptionFileDao;
-import com.github.gcolin.membership.MembershipOptionFileService;
 import com.github.gcolin.membership.MembershipOptionSubscription;
 import com.github.gcolin.membership.MembershipStatus;
 import com.github.gcolin.platform.Transactional;
@@ -41,15 +40,11 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.core.StreamingOutput;
 import jakarta.ws.rs.core.UriInfo;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.WebApplicationException;
 import java.io.IOException;
 import java.net.URI;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -374,17 +369,7 @@ public class ClubRegisterApi {
             throw new WebApplicationException(Response.Status.FORBIDDEN);
         }
         try {
-            var path = AppContext.get().membershipOptionFileService().resolveStoredFile(file);
-            if (!Files.isRegularFile(path)) {
-                throw new WebApplicationException(Response.Status.NOT_FOUND);
-            }
-            String contentType = file.getContentType() != null ? file.getContentType() : "application/octet-stream";
-            String encodedName = URLEncoder.encode(file.getOriginalName(), StandardCharsets.UTF_8).replace("+", "%20");
-            StreamingOutput stream = output -> Files.copy(path, output);
-            return Response.ok(stream)
-                    .type(contentType)
-                    .header("Content-Disposition", "attachment; filename*=UTF-8''" + encodedName)
-                    .build();
+            return AppContext.get().membershipOptionFileService().buildDownloadResponse(file);
         } catch (WebApplicationException e) {
             throw e;
         } catch (Exception e) {

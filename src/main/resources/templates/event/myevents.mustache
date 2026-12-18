@@ -43,9 +43,11 @@
                       </a>
                       {{/showStripeJs}}
                       {{^showStripeJs}}
-                      <a class="btn btn-primary w-100" href="{{contextPath}}/payment/sim" id="paynow">
-                        {{#i18n}}payment.payByCard{{/i18n}}
-                      </a>
+                      <form method="post" action="{{contextPath}}/payment/sim" class="w-100">
+                        <button type="submit" class="btn btn-primary w-100" id="paynow">
+                          {{#i18n}}payment.payByCard{{/i18n}}
+                        </button>
+                      </form>
                       {{/showStripeJs}}
                     </div>
                   </div>
@@ -221,18 +223,20 @@
                         <span class="badge text-bg-success">{{#i18n}}action.pointed{{/i18n}}</span>
                       {{/pointed}}
                       {{^pointed}}
-                        <a class="btn btn-outline-success btn-sm"
-                           href="{{contextPath}}/event/{{eventId}}/pointe?subId={{subId}}"
-                           onclick="return confirm('{{#i18n}}action.confirm{{/i18n}}')">
-                          {{#i18n}}action.pointe{{/i18n}}</a>
+                        <form method="post" action="{{contextPath}}/event/{{eventId}}/pointe" class="d-inline"
+                              onsubmit="return confirm('{{#i18n}}action.confirm{{/i18n}}')">
+                          <input type="hidden" name="subId" value="{{subId}}">
+                          <button type="submit" class="btn btn-outline-success btn-sm">{{#i18n}}action.pointe{{/i18n}}</button>
+                        </form>
                       {{/pointed}}
                     {{/paid}}
                     {{/pointageEnabled}}
                     {{#notCancelled}}
-                    <a class="btn btn-outline-danger btn-sm"
-                        href="{{contextPath}}/event/{{eventId}}/unregister?nrffe={{nrffeId}}"
-                        onclick="return confirm('{{#i18n}}action.confirm{{/i18n}}')">
-                      {{#i18n}}action.unregister{{/i18n}}</a>
+                    <form method="post" action="{{contextPath}}/event/{{eventId}}/unregister" class="d-inline"
+                          onsubmit="return confirm('{{#i18n}}action.confirm{{/i18n}}')">
+                      <input type="hidden" name="nrffe" value="{{nrffeId}}">
+                      <button type="submit" class="btn btn-outline-danger btn-sm">{{#i18n}}action.unregister{{/i18n}}</button>
+                    </form>
                     {{/notCancelled}}
                     {{#hasEventCollection}}
                     <a class="btn btn-outline-info btn-sm"
@@ -285,11 +289,11 @@
                           <td>{{pendingQueueAheadText}}</td>
                           <td>{{#i18n}}myevents.pendingQueue.status{{/i18n}}</td>
                           <td>
-                            <a class="btn btn-outline-danger btn-sm"
-                               href="{{contextPath}}/event/{{eventId}}/unregister-pending?nrffe={{nrffeId}}"
-                               onclick="return confirm('{{#i18n}}action.confirm{{/i18n}}')">
-                              {{#i18n}}action.leavePendingQueue{{/i18n}}
-                            </a>
+                            <form method="post" action="{{contextPath}}/event/{{eventId}}/unregister-pending" class="d-inline"
+                                  onsubmit="return confirm('{{#i18n}}action.confirm{{/i18n}}')">
+                              <input type="hidden" name="nrffe" value="{{nrffeId}}">
+                              <button type="submit" class="btn btn-outline-danger btn-sm">{{#i18n}}action.leavePendingQueue{{/i18n}}</button>
+                            </form>
                             {{#editable}}
                               <a class="js-edit btn btn-outline-info btn-sm"
                                  href="{{contextPath}}/customplayer/{{id}}">{{#i18n}}action.edit{{/i18n}}</a>

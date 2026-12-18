@@ -74,9 +74,7 @@ public class DashboardApi {
                     RequestContext.require().playerPendingSubscriptionDao().find(deletePendingId);
             if (pending != null) {
                 RequestContext.require().playerPendingSubscriptionDao().remove(pending);
-                AppContext.get().caches().getEvent().invalidateAll();
-                AppContext.get().caches().getAllEvents().invalidateAll();
-                AppContext.get().caches().getDebtCache().invalidateAll();
+                AppContext.get().caches().invalidateEventListsAndDebt();
             }
         }
         UriBuilder uriBuilder = RequestContext.require().uriInfo().getBaseUriBuilder().path("dashboard");

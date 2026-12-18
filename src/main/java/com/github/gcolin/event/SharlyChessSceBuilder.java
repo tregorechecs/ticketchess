@@ -297,7 +297,7 @@ public final class SharlyChessSceBuilder {
                 INSERT INTO player(
                   last_name, first_name, date_of_birth, owed, paid, ratings, fide_id,
                   federation, club, check_in, plugin_data, gender, title, women_title
-                ) VALUES (?, ?, ?, 0, 0, ?, ?, ?, ?, 1, ?, ?, '', '')
+                ) VALUES (?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, '', '')
                 """,
                 Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, nullTo(player.getName(), "?").toUpperCase(Locale.ROOT));
@@ -316,8 +316,9 @@ public final class SharlyChessSceBuilder {
             String fed = player.getFederation();
             ps.setString(6, fed == null || fed.isBlank() ? "FRA" : fed.trim().toUpperCase(Locale.ROOT));
             ps.setString(7, club);
-            ps.setString(8, pluginData.toString());
-            ps.setString(9, gender(player.getCategory()));
+            ps.setInt(8, player.getAttendanceAt() != null ? 1 : 0);
+            ps.setString(9, pluginData.toString());
+            ps.setString(10, gender(player.getCategory()));
             ps.executeUpdate();
             try (var keys = ps.getGeneratedKeys()) {
                 if (!keys.next()) {

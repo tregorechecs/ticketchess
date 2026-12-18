@@ -1,14 +1,15 @@
 package com.github.gcolin.auth;
 
 import com.github.gcolin.platform.Caches;
+import com.github.gcolin.platform.Redirects;
 import com.github.gcolin.platform.RequestContext;
 import com.github.gcolin.platform.AppContext;
 import com.github.gcolin.platform.Config;
-import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.QueryParam;
-import jakarta.ws.rs.core.NewCookie;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 import java.io.IOException;
@@ -18,12 +19,19 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.util.Base64;
-import java.util.Date;
 import org.json.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Path("/{callback: oauth-callback|keycloak-callback}")
 public class OauthCallbackApi {
+
+    private static final Logger logger = LoggerFactory.getLogger(OauthCallbackApi.class);
+    private static final OidcIdTokenVerifier SHARED_ID_TOKEN_VERIFIER = new OidcIdTokenVerifier();
+
+    protected OidcIdTokenVerifier idTokenVerifier() {
+        return SHARED_ID_TOKEN_VERIFIER;
+    }
 
     protected HttpResponse<String> requestToken(String form) throws IOException, InterruptedException {
         String tokenUrl = AppContext.get().config().getOauthTokenUrl();
@@ -53,9 +61,16 @@ public class OauthCallbackApi {
 
     @GET
     public Response callback(@QueryParam("code") String code, @QueryParam("state") String state) {
-        if (code == null) {
+        if (code == null || code.isBlank()) {
             return Response.status(Response.Status.BAD_REQUEST)
                     .entity("Missing code")
+                    .build();
+        }
+
+        String redirectPath = OauthStartApi.consumeState(RequestContext.require().request(), state);
+        if (redirectPath == null) {
+            return Response.status(Response.Status.FORBIDDEN)
+                    .entity("Invalid or missing OAuth state")
                     .build();
         }
 
@@ -96,39 +111,32 @@ public class OauthCallbackApi {
             }
             String email = profile.optString("email");
 
+            if (email == null || email.isBlank()) {
+                return Response.status(Response.Status.UNAUTHORIZED)
+                        .entity("Missing email in identity provider profile")
+                        .build();
+            }
+
+            AuthCookies.rotateSessionIfPresent(RequestContext.require().request());
+
             RequestContext.require().loggedUser().setEmail(email);
             RequestContext.require().loggedUser().setUsername(username);
             RequestContext.require().loggedUser().setLogged(true);
-            AppContext.get().caches().getDebtCache().invalidateAll();
-            AppContext.get().caches().getRoleCache().invalidateAll();
+            AppContext.get().caches().invalidateUser(email);
 
             String idToken = json.optString("id_token", null);
-            String jwt = Jwts.builder()
-                    .subject(email)
-                    .issuer(username)
-                    .id(idToken)
-                    .issuedAt(new Date())
-                    .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60 * 24 * 30))
-                    .signWith(AppContext.get().config().getKeys(), Config.JWT_ALGORITHM)
-                    .compact();
-
-            NewCookie newCookie = new NewCookie.Builder("remember_me")
-                    .path("/")
-                    .value(jwt)
-                    .maxAge(30 * 24 * 60 * 60)
-                    .httpOnly(true)
-                    .secure(false)
-                    .build();
-
-            URI redirectUri;
-            if (state != null) {
-                String decodedState = new String(Base64.getUrlDecoder().decode(state), StandardCharsets.UTF_8);
-                redirectUri = RequestContext.require().uriInfo().getBaseUriBuilder().path(decodedState).build();
-            } else {
-                redirectUri = RequestContext.require().uriInfo().getBaseUri();
+            if (idToken != null && !idToken.isBlank() && RequestContext.require().request() != null) {
+                RequestContext.require().request().getSession(true).setAttribute(LogoutApi.SESSION_ID_TOKEN_ATTR, idToken);
             }
+            String jwt = AuthTokens.issue(
+                    email, username, AuthTokens.TYP_SESSION, AuthTokens.DEFAULT_SESSION_TTL_MS);
 
-            return Response.seeOther(redirectUri).cookie(newCookie).build();
+            URI redirectUri = Redirects.safeRedirect(
+                    redirectPath,
+                    RequestContext.require().uriInfo().getBaseUri(),
+                    RequestContext.require().uriInfo());
+
+            return Response.seeOther(redirectUri).cookie(AuthCookies.rememberMe(jwt)).build();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return Response.serverError().entity("Token exchange interrupted").build();
@@ -140,19 +148,33 @@ public class OauthCallbackApi {
     }
 
     private JSONObject profileFromTokenResponse(JSONObject json) throws IOException, InterruptedException {
+        Config config = AppContext.get().config();
         String idToken = json.optString("id_token", null);
         if (idToken != null && !idToken.isBlank()) {
-            String[] parts = idToken.split("\\.");
-            if (parts.length >= 2) {
-                String payload = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
-                return new JSONObject(payload);
+            try {
+                Claims claims = idTokenVerifier()
+                        .verify(
+                                idToken,
+                                config.getOauthJwksUrl(),
+                                config.getOauthIssuer(),
+                                config.getOauthClientId(),
+                                null);
+                return new JSONObject(claims);
+            } catch (JwtException | IllegalArgumentException e) {
+                logger.warn("Rejected OIDC id_token: {}", e.getMessage());
+                return null;
             }
         }
         String accessToken = json.optString("access_token", null);
-        if (accessToken != null && !accessToken.isBlank() && AppContext.get().config().getOauthUserinfoUrl() != null) {
+        if (accessToken != null && !accessToken.isBlank() && config.getOauthUserinfoUrl() != null) {
             HttpResponse<String> userinfo = requestUserinfo(accessToken);
             if (userinfo.statusCode() == 200) {
-                return new JSONObject(userinfo.body());
+                JSONObject profile = new JSONObject(userinfo.body());
+                if (profile.has("email_verified") && !profile.optBoolean("email_verified", true)) {
+                    logger.warn("Rejected OAuth userinfo with email_verified=false");
+                    return null;
+                }
+                return profile;
             }
         }
         return null;

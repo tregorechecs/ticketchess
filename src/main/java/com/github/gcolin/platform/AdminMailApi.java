@@ -1,16 +1,14 @@
 package com.github.gcolin.platform;
 
+import com.github.gcolin.auth.AuthTokens;
 import com.github.gcolin.auth.RequireRole;
-import com.github.gcolin.platform.Config;
 import com.github.gcolin.auth.RoleCode;
 import com.github.gcolin.platform.AbstractMail;
 import com.github.gcolin.registration.CancelMail;
 import com.github.gcolin.auth.LoginMail;
-import com.github.gcolin.platform.MailTemplate;
 import com.github.gcolin.payment.PaymentMail;
 import com.github.gcolin.registration.RegistrationMail;
 import com.github.gcolin.platform.SendMail;
-import io.jsonwebtoken.Jwts;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.FormParam;
 import jakarta.ws.rs.GET;
@@ -21,17 +19,18 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 @Path("admin/mail")
-@RequireRole(RoleCode.ADMIN)
+@RequireRole(value = RoleCode.ADMIN, platformOnly = true)
 public class AdminMailApi {
 
     private static final Logger logger = LoggerFactory.getLogger(AdminMailApi.class);
+    private static final long LOGIN_LINK_TTL_MS = 1000L * 60 * 30;
+    private static final String PREVIEW_TOKEN_PLACEHOLDER = "preview-token";
 
     /**
      * Show a simple form to send a templated email.
@@ -64,7 +63,8 @@ public class AdminMailApi {
             @FormParam("baseUrl") String baseUrl,
             @FormParam("redirectUri") String redirectUri) {
         try {
-            AbstractMail mail = createMail(to, template, name, eventName, evenDate, amountStr, reference, baseUrl, redirectUri);
+            AbstractMail mail = createMail(
+                    to, template, name, eventName, evenDate, amountStr, reference, redirectUri, true);
             if (mail == null) {
                 return Response.status(Response.Status.BAD_REQUEST)
                         .entity("Unknown template")
@@ -72,13 +72,11 @@ public class AdminMailApi {
                         .build();
             }
 
-            AppContext.get().config().applyOrg(mail);
-            String html = new MailTemplate().render(mail.getTemplate(), mail);
-            return Response.ok(html, MediaType.TEXT_HTML).build();
+            return Response.ok(Mails.renderHtml(mail), MediaType.TEXT_HTML).build();
         } catch (Exception e) {
             logger.error("Error generating mail preview: {}", e.getMessage());
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                    .entity("Error generating preview: " + e.getMessage())
+                    .entity("Error generating preview")
                     .type(MediaType.TEXT_PLAIN)
                     .build();
         }
@@ -103,7 +101,8 @@ public class AdminMailApi {
                     .build();
         }
         try {
-            AbstractMail mail = createMail(to, template, name, eventName, evenDate, amountStr, reference, baseUrl, redirectUri);
+            AbstractMail mail = createMail(
+                    to, template, name, eventName, evenDate, amountStr, reference, redirectUri, false);
             if (mail == null) {
                 return Response.status(Response.Status.BAD_REQUEST)
                         .entity("Unknown template")
@@ -113,7 +112,7 @@ public class AdminMailApi {
         } catch (Exception e) {
             logger.error("Error sending email: {}", e.getMessage());
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                    .entity("Error sending email: " + e.getMessage())
+                    .entity("Error sending email")
                     .build();
         }
         return Response.ok("Email sent").build();
@@ -127,28 +126,18 @@ public class AdminMailApi {
             String evenDate,
             String amountStr,
             String reference,
-            String baseUrl,
-            String redirectUri) {
+            String redirectUri,
+            boolean preview) {
         String safeName = safeText(name);
         String safeEventName = safeText(eventName);
         String safeEvenDate = safeText(evenDate);
         String safeReference = safeText(reference);
+        String selectedBaseUrl = AppContext.get().config().getPublicBaseUrl();
 
         switch (template) {
             case "registrationConfirmation": {
-                String selectedBaseUrl =
-                        baseUrl == null || baseUrl.isEmpty() ? AppContext.get().config().getPublicBaseUrl() : baseUrl;
-                
-                String jwt = Jwts.builder()
-                        .subject(to.trim())
-                        .issuer(safeName.isBlank() ? to.trim() : safeName)
-                        .issuedAt(new Date())
-                        .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60 * 24 * 30))
-                        .signWith(AppContext.get().config().getKeys(), Config.JWT_ALGORITHM)
-                        .compact();
-                String loginUrl = selectedBaseUrl + "/login?jwt=" + URLEncoder.encode(jwt, StandardCharsets.UTF_8)
-                        + "&redirect_uri=" + URLEncoder.encode("/event/my", StandardCharsets.UTF_8);
-                
+                String loginUrl = buildLoginUrl(selectedBaseUrl, to, safeName, "/event/my", preview);
+
                 RegistrationMail rm = new RegistrationMail();
                 rm.setName(safeName);
                 rm.setEventName(safeEventName);
@@ -161,19 +150,8 @@ public class AdminMailApi {
                 return rm;
             }
             case "paymentConfirmation": {
-                String selectedBaseUrl =
-                        baseUrl == null || baseUrl.isEmpty() ? AppContext.get().config().getPublicBaseUrl() : baseUrl;
-                
-                String jwt = Jwts.builder()
-                        .subject(to.trim())
-                        .issuer(safeName.isBlank() ? to.trim() : safeName)
-                        .issuedAt(new Date())
-                        .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60 * 24 * 30))
-                        .signWith(AppContext.get().config().getKeys(), Config.JWT_ALGORITHM)
-                        .compact();
-                String loginUrl = selectedBaseUrl + "/login?jwt=" + URLEncoder.encode(jwt, StandardCharsets.UTF_8)
-                        + "&redirect_uri=" + URLEncoder.encode("/event/my", StandardCharsets.UTF_8);
-                
+                String loginUrl = buildLoginUrl(selectedBaseUrl, to, safeName, "/event/my", preview);
+
                 PaymentMail pm = new PaymentMail();
                 pm.setName(safeName);
                 pm.setEventName(safeEventName);
@@ -186,19 +164,8 @@ public class AdminMailApi {
                 return pm;
             }
             case "cancelConfirmation": {
-                String selectedBaseUrl =
-                        baseUrl == null || baseUrl.isEmpty() ? AppContext.get().config().getPublicBaseUrl() : baseUrl;
-                
-                String jwt = Jwts.builder()
-                        .subject(to.trim())
-                        .issuer(safeName.isBlank() ? to.trim() : safeName)
-                        .issuedAt(new Date())
-                        .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60 * 24 * 30))
-                        .signWith(AppContext.get().config().getKeys(), Config.JWT_ALGORITHM)
-                        .compact();
-                String loginUrl = selectedBaseUrl + "/login?jwt=" + URLEncoder.encode(jwt, StandardCharsets.UTF_8)
-                        + "&redirect_uri=" + URLEncoder.encode("/event/my", StandardCharsets.UTF_8);
-                
+                String loginUrl = buildLoginUrl(selectedBaseUrl, to, safeName, "/event/my", preview);
+
                 CancelMail cm = new CancelMail();
                 cm.setName(safeName);
                 cm.setEventName(safeEventName);
@@ -214,20 +181,8 @@ public class AdminMailApi {
                 if (to == null || to.isBlank()) {
                     return null;
                 }
-                String selectedBaseUrl =
-                        baseUrl == null || baseUrl.isEmpty() ? AppContext.get().config().getPublicBaseUrl() : baseUrl;
-                String jwt = Jwts.builder()
-                        .subject(to.trim())
-                        .issuer(safeName.isBlank() ? to.trim() : safeName)
-                        .issuedAt(new Date())
-                        .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60 * 24 * 30))
-                        .signWith(AppContext.get().config().getKeys(), Config.JWT_ALGORITHM)
-                        .compact();
-
-                String loginUrl = selectedBaseUrl + "/login?jwt=" + URLEncoder.encode(jwt, StandardCharsets.UTF_8);
-                if (redirectUri != null && !redirectUri.isBlank()) {
-                    loginUrl += "&redirect_uri=" + URLEncoder.encode(redirectUri, StandardCharsets.UTF_8);
-                }
+                String safeRedirect = Redirects.isSafeRelativeRedirect(redirectUri) ? redirectUri.trim() : null;
+                String loginUrl = buildLoginUrl(selectedBaseUrl, to, safeName, safeRedirect, preview);
 
                 LoginMail lm = new LoginMail();
                 lm.setName(safeName.isBlank() ? to.trim() : safeName);
@@ -237,6 +192,26 @@ public class AdminMailApi {
             default:
                 return null;
         }
+    }
+
+    private static String buildLoginUrl(
+            String baseUrl, String to, String safeName, String redirectUri, boolean preview) {
+        String token;
+        if (preview) {
+            token = PREVIEW_TOKEN_PLACEHOLDER;
+        } else {
+            String trimmedTo = to.trim();
+            token = AuthTokens.issue(
+                    trimmedTo,
+                    safeName.isBlank() ? trimmedTo : safeName,
+                    AuthTokens.TYP_MAGIC_LOGIN,
+                    LOGIN_LINK_TTL_MS);
+        }
+        String loginUrl = baseUrl + "/login?jwt=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
+        if (redirectUri != null && !redirectUri.isBlank()) {
+            loginUrl += "&redirect_uri=" + URLEncoder.encode(redirectUri, StandardCharsets.UTF_8);
+        }
+        return loginUrl;
     }
 
     private static String safeText(String value) {

@@ -164,6 +164,9 @@ public final class EventMustacheEnricher {
         model.put("pairingIsBerger", "Berger".equals(pairing));
 
         model.put("pointageChecked", "1".equals(eventOptions.get(EventOptionType.POINTAGE.name())));
+        model.put(
+                "autoUploadPapiChecked",
+                "1".equals(eventOptions.get(EventOptionType.AUTO_UPLOAD_PAPI.name())));
 
         String ffeId = eventOptions.get(EventOptionType.FFE_ID.name());
         if (ffeId != null && !ffeId.isBlank()) {

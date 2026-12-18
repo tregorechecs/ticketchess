@@ -23,7 +23,7 @@ import java.util.Map;
 import com.github.gcolin.platform.MustacheHtml;
 
 @Path("user-authorization")
-@RequireRole(RoleCode.ADMIN)
+@RequireRole(value = RoleCode.ADMIN, platformOnly = true)
 public class UserAuthorizationApi {
 
     @GET

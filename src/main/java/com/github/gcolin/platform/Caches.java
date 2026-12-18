@@ -64,4 +64,59 @@ public class Caches {
     public Cache<String, List<SelectItem>> getEventGroups() {
         return eventGroups;
     }
+
+    /** Invalidates debt and role cache entries for one user (avoids global cache thrash on login). */
+    public void invalidateUser(String email) {
+        if (email == null || email.isBlank()) {
+            return;
+        }
+        String normalized = email.trim().toLowerCase();
+        debtCache.invalidate(email);
+        debtCache.invalidate(normalized);
+        debtCache.invalidate(email + ":event");
+        debtCache.invalidate(normalized + ":event");
+        debtCache.invalidate(email + ":membership");
+        debtCache.invalidate(normalized + ":membership");
+        String prefix = normalized + "|";
+        for (String key : permissionCache.asMap().keySet()) {
+            if (key != null && key.regionMatches(true, 0, prefix, 0, prefix.length())) {
+                permissionCache.invalidate(key);
+            }
+        }
+    }
+
+    /** Clears per-event detail and all-events list caches. */
+    public void invalidateEventLists() {
+        event.invalidateAll();
+        allEvents.invalidateAll();
+    }
+
+    /** Clears per-event detail and debt caches (registration / subscription side effects). */
+    public void invalidateEventAndDebt() {
+        event.invalidateAll();
+        debtCache.invalidateAll();
+    }
+
+    /** Clears event, all-events, and event-group caches after group mutations. */
+    public void invalidateEventGroups() {
+        event.invalidateAll();
+        allEvents.invalidateAll();
+        eventGroups.invalidateAll();
+    }
+
+    /** Clears event lists and debt (dashboard / admin subscription mutations). */
+    public void invalidateEventListsAndDebt() {
+        event.invalidateAll();
+        allEvents.invalidateAll();
+        debtCache.invalidateAll();
+    }
+
+    /** Clears every application cache (admin clear-cache). */
+    public void invalidateAll() {
+        debtCache.invalidateAll();
+        permissionCache.invalidateAll();
+        allEvents.invalidateAll();
+        event.invalidateAll();
+        eventGroups.invalidateAll();
+    }
 }

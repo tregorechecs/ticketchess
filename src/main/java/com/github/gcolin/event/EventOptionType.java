@@ -12,5 +12,9 @@ public enum EventOptionType {
     PAIRING,
     POINTAGE,
     SCHOOL_DEPARTMENT,
-    SCHOOL_TYPE
+    SCHOOL_TYPE,
+    /** Opt-in for daily PAPI upload cron. */
+    AUTO_UPLOAD_PAPI,
+    /** SHA-256 fingerprint of last successfully uploaded participant list. */
+    PAPI_FINGERPRINT
 }

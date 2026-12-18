@@ -60,6 +60,7 @@ public final class AppContext {
     private MembershipReportService membershipReportService;
     private MembershipOptionFileService membershipOptionFileService;
     private BackgroundService backgroundService;
+    private CronScheduler cronScheduler;
 
     private AppContext() {}
 
@@ -138,6 +139,14 @@ public final class AppContext {
             app.backgroundService = new BackgroundService();
             app.backgroundService.setConfig(app.config);
 
+            app.cronScheduler = new CronScheduler();
+            app.cronScheduler.setDataSource(app.persistence.getDataSource());
+            // Monthly before daily: on the 1st, monthly covers the FFE refresh.
+            app.cronScheduler.register(new UpdatePlayerDbMonthlyJob());
+            app.cronScheduler.register(new UpdatePlayerDbDailyJob());
+            app.cronScheduler.register(new PublishFfePapiJob());
+            app.cronScheduler.start();
+
             logger.info("Application context initialized");
         } catch (RuntimeException e) {
             instance = null;
@@ -172,6 +181,14 @@ public final class AppContext {
     public static void shutdown() {
         if (instance == null) {
             return;
+        }
+        if (instance.cronScheduler != null) {
+            try {
+                instance.cronScheduler.close();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                logger.warn("Interrupted while closing cron scheduler", e);
+            }
         }
         if (instance.sendMail != null) {
             try {
@@ -314,6 +331,10 @@ public final class AppContext {
         this.backgroundService = backgroundService;
     }
 
+    public void setCronScheduler(CronScheduler cronScheduler) {
+        this.cronScheduler = cronScheduler;
+    }
+
     public Config config() {
         return config;
     }
@@ -410,5 +431,9 @@ public final class AppContext {
 
     public BackgroundService backgroundService() {
         return backgroundService;
+    }
+
+    public CronScheduler cronScheduler() {
+        return cronScheduler;
     }
 }

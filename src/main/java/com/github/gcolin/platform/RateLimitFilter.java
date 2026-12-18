@@ -1,102 +1,64 @@
 package com.github.gcolin.platform;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import jakarta.annotation.Priority;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.container.ContainerRequestContext;
-import jakarta.ws.rs.container.ContainerResponseContext;
-import jakarta.ws.rs.container.ContainerResponseFilter;
-import jakarta.ws.rs.container.ResourceInfo;
+import jakarta.ws.rs.container.ContainerRequestFilter;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.ext.Provider;
 import java.io.IOException;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
-@Provider
+/**
+ * Rejects requests with HTTP 429 when the client IP exceeds {@link RateLimit} attempts in the window.
+ * Instantiated per annotated method by {@link RateLimitFeature} (no HK2 injection).
+ */
 @Priority(Priorities.AUTHENTICATION)
-public class RateLimitFilter implements ContainerResponseFilter {
+public class RateLimitFilter implements ContainerRequestFilter {
 
-    // Map<ip, List<Long timestamps>>
-    private final Map<String, List<Long>> attemptsByIp = new HashMap<>();
+    private static final Cache<String, List<Long>> ATTEMPTS_BY_KEY = Caffeine.newBuilder()
+            .maximumSize(10_000)
+            .expireAfterAccess(10, TimeUnit.MINUTES)
+            .build();
 
-    /** Not injected (no HK2): set explicitly if this filter is ever registered per resource method. */
-    private ResourceInfo resourceInfo;
+    private final RateLimit rateLimit;
+
+    public RateLimitFilter(RateLimit rateLimit) {
+        this.rateLimit = rateLimit;
+    }
 
     @Override
-    public void filter(ContainerRequestContext requestContext, ContainerResponseContext responseContext) throws IOException {
-        RateLimit rateLimit = findRateLimit();
-        if (rateLimit == null || responseContext.getStatus() != Response.Status.UNAUTHORIZED.getStatusCode()) {
+    public void filter(ContainerRequestContext requestContext) throws IOException {
+        if (rateLimit == null) {
             return;
         }
 
-        String clientIp = getClientIp(requestContext);
+        String clientIp = getClientIp();
+        String key = rateLimit.maxAttempts() + "|" + rateLimit.windowSeconds() + "|" + clientIp;
         int maxAttempts = rateLimit.maxAttempts();
-        int windowSeconds = rateLimit.windowSeconds();
+        long windowMs = rateLimit.windowSeconds() * 1000L;
+        long now = System.currentTimeMillis();
 
-        synchronized (attemptsByIp) {
-            long now = System.currentTimeMillis();
-            long windowMs = windowSeconds * 1000L;
-
-            List<Long> attempts = attemptsByIp.computeIfAbsent(clientIp, k -> new ArrayList<>());
-
-            // Remove old attempts outside the window
+        List<Long> attempts = ATTEMPTS_BY_KEY.get(key, k -> new ArrayList<>());
+        synchronized (attempts) {
             attempts.removeIf(timestamp -> (now - timestamp) > windowMs);
-
-            // Record this failed attempt
-            attempts.add(now);
-
-            // Check if we exceeded the limit
             if (attempts.size() >= maxAttempts) {
-                responseContext.setStatus(Response.Status.TOO_MANY_REQUESTS.getStatusCode());
-                responseContext.setEntity("Too many failed attempts. Please try again later.");
+                requestContext.abortWith(Response.status(Response.Status.TOO_MANY_REQUESTS)
+                        .type(MediaType.TEXT_PLAIN)
+                        .entity("Too many failed attempts. Please try again later.")
+                        .build());
+                return;
             }
-
-            // Clean up empty entries to avoid memory leak
-            if (attempts.isEmpty()) {
-                attemptsByIp.remove(clientIp);
-            }
+            attempts.add(now);
         }
     }
 
-    private RateLimit findRateLimit() {
-        if (resourceInfo == null) {
-            return null;
-        }
-
-        Method method = resourceInfo.getResourceMethod();
-        if (method != null) {
-            RateLimit methodAnnotation = method.getAnnotation(RateLimit.class);
-            if (methodAnnotation != null) {
-                return methodAnnotation;
-            }
-        }
-
-        Class<?> resourceClass = resourceInfo.getResourceClass();
-        if (resourceClass == null) {
-            return null;
-        }
-        return resourceClass.getAnnotation(RateLimit.class);
-    }
-
-    private String getClientIp(ContainerRequestContext requestContext) {
-        // Try X-Forwarded-For first (for proxied requests)
-        String xForwardedFor = requestContext.getHeaderString("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isBlank()) {
-            // Get the first IP if there are multiple
-            return xForwardedFor.split(",")[0].trim();
-        }
-
-        // Try X-Real-IP (another common proxy header)
-        String xRealIp = requestContext.getHeaderString("X-Real-IP");
-        if (xRealIp != null && !xRealIp.isBlank()) {
-            return xRealIp.trim();
-        }
-
-        // Fall back to servlet remote address
+    private static String getClientIp() {
         RequestContext requestScope = RequestContext.current();
         HttpServletRequest servletRequest = requestScope == null ? null : requestScope.request();
         if (servletRequest != null) {
@@ -105,7 +67,6 @@ public class RateLimitFilter implements ContainerResponseFilter {
                 return remoteAddr;
             }
         }
-
         return "unknown";
     }
 }

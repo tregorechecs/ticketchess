@@ -16,12 +16,10 @@ import com.github.gcolin.player.IPlayer;
 import com.github.gcolin.player.Find;
 import com.github.gcolin.platform.ServiceUtils;
 import com.github.gcolin.event.EventCache;
-import org.commonmark.node.Node;
-import org.commonmark.parser.Parser;
-import org.commonmark.renderer.html.HtmlRenderer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.github.gcolin.platform.AbstractDao;
+import com.github.gcolin.platform.MarkdownHtml;
 import com.github.gcolin.registration.PlayerSubscriptionDao;
 import com.github.gcolin.registration.PlayerSubscriptionStatus;
 import java.sql.ResultSet;
@@ -388,10 +386,7 @@ public class EventDao extends AbstractDao<Event> {
         cached.missingPlayerCodes = missingPlayerCodes;
 
         if (event.getDescription() != null && !event.getDescription().isBlank()) {
-            Parser parser = Parser.builder().build();
-            Node document = parser.parse(event.getDescription());
-            HtmlRenderer renderer = HtmlRenderer.builder().escapeHtml(true).build();
-            cached.eventInfo = renderer.render(document);
+            cached.eventInfo = MarkdownHtml.toHtml(event.getDescription());
         }
         detach(cached.event);
         event.setSubscriptions(new ArrayList<>());

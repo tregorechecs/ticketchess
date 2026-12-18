@@ -2,10 +2,15 @@ package com.github.gcolin.membership;
 
 import com.github.gcolin.organisation.OrganisationFiles;
 import com.github.gcolin.platform.Config;
+import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.StreamingOutput;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -34,6 +39,21 @@ public class MembershipOptionFileService {
             throw new WebApplicationException("Stored file name is missing", 500);
         }
         return optionDir(file.getMembershipOption().getId()).resolve(file.getStoredName());
+    }
+
+    /** Builds an attachment download response for a stored membership option file. */
+    public Response buildDownloadResponse(MembershipOptionFile file) {
+        Path path = resolveStoredFile(file);
+        if (!Files.isRegularFile(path)) {
+            throw new NotFoundException("Stored file missing");
+        }
+        String contentType = file.getContentType() != null ? file.getContentType() : "application/octet-stream";
+        String encodedName = URLEncoder.encode(file.getOriginalName(), StandardCharsets.UTF_8).replace("+", "%20");
+        StreamingOutput stream = output -> Files.copy(path, output);
+        return Response.ok(stream)
+                .type(contentType)
+                .header("Content-Disposition", "attachment; filename*=UTF-8''" + encodedName)
+                .build();
     }
 
     public StoredFile save(Integer optionId, String originalName, String contentType, InputStream input)

@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.github.gcolin.auth.RequireRole;
+import com.github.gcolin.auth.RoleCode;
+import com.github.gcolin.auth.LoginMail;
 import io.jsonwebtoken.security.Keys;
 import jakarta.ws.rs.core.Response;
 import java.util.List;
@@ -11,6 +14,7 @@ import javax.crypto.SecretKey;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 class AdminMailApiTest {
     private AdminMailApi api;
@@ -74,6 +78,56 @@ class AdminMailApiTest {
         assertEquals(400, api.sendMailForm("", "s", "loginLink", null, null, null, null, null, null, null).getStatus());
         assertEquals(400, api.sendMailForm("x@y", "s", "unknown", null, null, null, null, null, null, null).getStatus());
         doThrow(new Exception("mail down")).when(sendMail).send(any(), anyString(), anyString());
-        assertEquals(500, api.sendMailForm("x@y", "s", "loginLink", "N", null, null, null, null, null, null).getStatus());
+        Response err = api.sendMailForm("x@y", "s", "loginLink", "N", null, null, null, null, null, null);
+        assertEquals(500, err.getStatus());
+        assertFalse(String.valueOf(err.getEntity()).contains("mail down"));
+    }
+
+    @Test
+    void requiresPlatformAdminRole() {
+        RequireRole annotation = AdminMailApi.class.getAnnotation(RequireRole.class);
+        assertNotNull(annotation);
+        assertEquals(RoleCode.ADMIN, annotation.value());
+        assertTrue(annotation.platformOnly());
+    }
+
+    @Test
+    void previewUsesPlaceholderTokenAndIgnoresUserBaseUrl() {
+        Response response = api.previewMailForm(
+                "victim@example.com",
+                "loginLink",
+                "Victim",
+                null,
+                null,
+                null,
+                null,
+                "https://evil.example",
+                "https://evil.example/phish");
+        assertEquals(200, response.getStatus());
+        String html = (String) response.getEntity();
+        assertTrue(html.contains("http://localhost:8080/login?jwt=preview-token"));
+        assertFalse(html.contains("evil.example"));
+    }
+
+    @Test
+    void sendIgnoresUserBaseUrlAndUnsafeRedirect() throws Exception {
+        Response response = api.sendMailForm(
+                "person@example.com",
+                "Subject",
+                "loginLink",
+                "Person",
+                null,
+                null,
+                null,
+                null,
+                "https://evil.example",
+                "https://evil.example/phish");
+        assertEquals(200, response.getStatus());
+        ArgumentCaptor<AbstractMail> captor = ArgumentCaptor.forClass(AbstractMail.class);
+        verify(sendMail).send(captor.capture(), eq("person@example.com"), eq("Subject"));
+        LoginMail sent = (LoginMail) captor.getValue();
+        assertTrue(sent.getLoginUrl().startsWith("http://localhost:8080/login?jwt="));
+        assertFalse(sent.getLoginUrl().contains("evil.example"));
+        assertFalse(sent.getLoginUrl().contains("redirect_uri="));
     }
 }

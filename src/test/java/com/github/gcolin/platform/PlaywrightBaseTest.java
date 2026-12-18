@@ -83,15 +83,11 @@ public abstract class PlaywrightBaseTest {
 
     /** Finish the auth-sim user picker as the seeded admin ({@code auth.USER_EMAIL}). */
     protected void completeAuthSimLogin(Page page) {
-        Locator userLink = page.locator("a[href*='email=test%40test.com']");
-        userLink.waitFor();
-        // Avoid Playwright hanging on "scheduled navigations" after the auth-sim redirect chain.
-        // Resolve relative hrefs against the current origin (needed for multi-org hosts).
-        String href = userLink.getAttribute("href");
-        if (href == null || href.isBlank()) {
-            throw new IllegalStateException("auth-sim user link has no href");
-        }
-        page.navigate(resolveUrl(page.url(), href));
+        // auth-sim uses POST forms (not GET links) so CSRF-ish state stays out of the URL.
+        Locator submit = page.locator(
+                "form[action$='/auth-sim/as']:has(input[name='email'][value='test@test.com']) button[type='submit']");
+        submit.waitFor();
+        submit.click();
         page.waitForSelector("#navbarDropdown");
     }
 

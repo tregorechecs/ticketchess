@@ -142,7 +142,9 @@
                 {{#stripePublic}}
                 <a class="btn btn-primary w-100" href="javascript:void(0)" id="paynow-membership">{{#i18n}}payment.payByCard{{/i18n}}</a>
                 {{/stripePublic}}{{^stripePublic}}
-                <a class="btn btn-primary w-100" href="{{contextPath}}/payment/membership/sim" id="paynow-membership">{{#i18n}}payment.payByCard{{/i18n}}</a>
+                <form method="post" action="{{contextPath}}/payment/membership/sim" class="w-100">
+                  <button type="submit" class="btn btn-primary w-100" id="paynow-membership">{{#i18n}}payment.payByCard{{/i18n}}</button>
+                </form>
                 {{/stripePublic}}
               </div>
             </div>

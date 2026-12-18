@@ -69,7 +69,12 @@ public class Find {
         }
         customPlayerService.detach(custom);
         String licence = custom.getLicence();
-        if (eventType != null && licence != null && !licence.isBlank()) {
+        // Skip placeholders ("0", "@id") — numeric "0" matches a random FIDE id in Lucene.
+        if (eventType != null
+                && licence != null
+                && !licence.isBlank()
+                && !licence.startsWith("@")
+                && !"0".equals(licence.trim())) {
             try {
                 Player fromFfe = luceneDb.searchJoueur(licence);
                 if (fromFfe != null) {

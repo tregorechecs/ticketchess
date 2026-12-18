@@ -62,8 +62,7 @@ public class PlayerSubscriptionOptionApi {
             option.setStatus(PlayerSubscriptionOptionStatus.PAID);
         }
         RequestContext.require().playerSubscriptionOptionDao().persist(option);
-        AppContext.get().caches().getEvent().invalidateAll();
-        AppContext.get().caches().getDebtCache().invalidateAll();
+        AppContext.get().caches().invalidateEventAndDebt();
         return redirectToSubEdit(eventId, subId);
     }
 
@@ -101,16 +100,14 @@ public class PlayerSubscriptionOptionApi {
         PlayerSubscriptionOption option = requireOption(subId, optionId);
         if ("true".equals(toRemove)) {
             RequestContext.require().playerSubscriptionOptionDao().remove(option);
-            AppContext.get().caches().getEvent().invalidateAll();
-            AppContext.get().caches().getDebtCache().invalidateAll();
+            AppContext.get().caches().invalidateEventAndDebt();
             return redirectToSubEdit(eventId, subId);
         }
         option.setDescription(description);
         option.setAmountCents(amountCents != null ? amountCents : 0L);
         option.setStatus(parseStatus(status));
         RequestContext.require().playerSubscriptionOptionDao().merge(option);
-        AppContext.get().caches().getEvent().invalidateAll();
-        AppContext.get().caches().getDebtCache().invalidateAll();
+        AppContext.get().caches().invalidateEventAndDebt();
         return redirectToSubEdit(eventId, subId);
     }
 

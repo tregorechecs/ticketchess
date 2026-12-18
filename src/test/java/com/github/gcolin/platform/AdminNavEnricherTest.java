@@ -29,6 +29,7 @@ class AdminNavEnricherTest {
         assertEquals("adminNavCurrentOrg", AdminNavEnricher.resolveActive("/admin/organisations/7"));
         assertEquals("adminNavOrganisations", AdminNavEnricher.resolveActive("/admin/organisations"));
         assertEquals("adminNavPlatform", AdminNavEnricher.resolveActive("/admin/org"));
+        assertEquals("adminNavCrons", AdminNavEnricher.resolveActive("/admin/crons"));
         assertEquals("adminNavSeasons", AdminNavEnricher.resolveActive("/admin/seasons"));
         assertNull(AdminNavEnricher.resolveActive("/event"));
         assertNull(AdminNavEnricher.resolveActive("/club-register"));

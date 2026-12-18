@@ -155,8 +155,7 @@ public class EventCollectionApi {
     }
 
     private void invalidateEventCaches() {
-        AppContext.get().caches().getEvent().invalidateAll();
-        AppContext.get().caches().getAllEvents().invalidateAll();
+        AppContext.get().caches().invalidateEventLists();
     }
 
     private Response redirectToAdminEvents() {

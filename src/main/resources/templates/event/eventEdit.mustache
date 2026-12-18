@@ -312,6 +312,13 @@
                         {{/readOnly}}
 
                         <div class="mb-3 form-check">
+                            <input type="checkbox" class="form-check-input" id="event_auto_upload_papi"
+                                   name="autoUploadPapi" value="1"{{#autoUploadPapiChecked}} checked{{/autoUploadPapiChecked}}>
+                            <label class="form-check-label" for="event_auto_upload_papi">{{#i18n}}event.autoUploadPapi{{/i18n}}</label>
+                            <div class="form-text">{{#i18n}}event.autoUploadPapiHelp{{/i18n}}</div>
+                        </div>
+
+                        <div class="mb-3 form-check">
                             <input type="checkbox" class="form-check-input" id="event_pointage"
                                    name="pointage" value="1"{{#pointageChecked}} checked{{/pointageChecked}}>
                             <label class="form-check-label" for="event_pointage">{{#i18n}}event.pointage{{/i18n}}</label>

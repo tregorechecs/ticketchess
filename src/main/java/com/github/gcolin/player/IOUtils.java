@@ -36,10 +36,40 @@ public class IOUtils {
 
     /** Streams a remote zip and extracts entries to {@code destDir} without keeping the zip on disk. */
     public static void downloadAndUnzip(String fileURL, String destDir) throws IOException {
-        URLConnection connection = openDownload(fileURL);
-        try (InputStream in = new BufferedInputStream(connection.getInputStream(), STREAM_BUFFER_SIZE);
-                ZipInputStream zis = new ZipInputStream(in)) {
-            extractZipStream(zis, destDir);
+        downloadAndUnzipConditional(fileURL, destDir, null, null);
+    }
+
+    /**
+     * Like {@link #downloadAndUnzip} but sends {@code If-None-Match} / {@code If-Modified-Since} when
+     * cache validators are provided. Returns {@link ConditionalDownloadResult.Status#NOT_MODIFIED} on
+     * HTTP 304 without touching {@code destDir}.
+     */
+    public static ConditionalDownloadResult downloadAndUnzipConditional(
+            String fileURL, String destDir, String cachedEtag, String cachedLastModified) throws IOException {
+        URLConnection connection = openDownload(fileURL, cachedEtag, cachedLastModified);
+        try {
+            if (connection instanceof HttpURLConnection http) {
+                int code = http.getResponseCode();
+                String etag = header(http, "ETag");
+                String lastModified = header(http, "Last-Modified");
+                if (code == HttpURLConnection.HTTP_NOT_MODIFIED) {
+                    return ConditionalDownloadResult.notModified(
+                            firstNonBlank(etag, cachedEtag), firstNonBlank(lastModified, cachedLastModified));
+                }
+                if (code >= 400) {
+                    throw new IOException("HTTP " + code + " for " + fileURL);
+                }
+                try (InputStream in = new BufferedInputStream(http.getInputStream(), STREAM_BUFFER_SIZE);
+                        ZipInputStream zis = new ZipInputStream(in)) {
+                    extractZipStream(zis, destDir);
+                }
+                return ConditionalDownloadResult.downloaded(etag, lastModified);
+            }
+            try (InputStream in = new BufferedInputStream(connection.getInputStream(), STREAM_BUFFER_SIZE);
+                    ZipInputStream zis = new ZipInputStream(in)) {
+                extractZipStream(zis, destDir);
+            }
+            return ConditionalDownloadResult.downloaded(null, null);
         } finally {
             disconnectQuietly(connection);
         }
@@ -96,6 +126,11 @@ public class IOUtils {
     }
 
     private static URLConnection openDownload(String fileURL) throws IOException {
+        return openDownload(fileURL, null, null);
+    }
+
+    private static URLConnection openDownload(String fileURL, String cachedEtag, String cachedLastModified)
+            throws IOException {
         URL url = URI.create(fileURL).toURL();
         URLConnection connection = url.openConnection();
         connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
@@ -104,8 +139,29 @@ public class IOUtils {
             http.setInstanceFollowRedirects(true);
             // Avoid opaque gzip buffering of already-compressed archives in some JDKs.
             http.setRequestProperty("Accept-Encoding", "identity");
+            if (cachedEtag != null && !cachedEtag.isBlank()) {
+                http.setRequestProperty("If-None-Match", cachedEtag.trim());
+            }
+            if (cachedLastModified != null && !cachedLastModified.isBlank()) {
+                http.setRequestProperty("If-Modified-Since", cachedLastModified.trim());
+            }
         }
         return connection;
+    }
+
+    private static String header(HttpURLConnection http, String name) {
+        String value = http.getHeaderField(name);
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static String firstNonBlank(String primary, String fallback) {
+        if (primary != null && !primary.isBlank()) {
+            return primary;
+        }
+        if (fallback != null && !fallback.isBlank()) {
+            return fallback;
+        }
+        return null;
     }
 
     private static void disconnectQuietly(URLConnection connection) {

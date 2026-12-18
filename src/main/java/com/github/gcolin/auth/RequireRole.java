@@ -11,4 +11,7 @@ public @interface RequireRole {
     RoleCode value();
 
     RoleCode[] or() default {};
+
+    /** When {@code true}, only platform admins listed in {@code admins} are allowed (excludes org super-users and DB-granted roles). */
+    boolean platformOnly() default false;
 }

@@ -73,7 +73,7 @@ class EventSharlyChessApiTest {
                 assertTrue(rs.getString(2).contains("fra_schools"));
             }
             try (ResultSet rs = conn.createStatement()
-                    .executeQuery("SELECT last_name, first_name, gender, plugin_data FROM player")) {
+                    .executeQuery("SELECT last_name, first_name, gender, plugin_data, check_in FROM player")) {
                 assertTrue(rs.next());
                 assertEquals("DUPONT", rs.getString(1));
                 assertEquals("Alice", rs.getString(2));
@@ -82,6 +82,7 @@ class EventSharlyChessApiTest {
                 assertEquals(1, pluginData.getJSONObject("fra_schools").getInt("fra_school_id"));
                 assertEquals(3, pluginData.getJSONObject("ffe").getInt("ffe_licence"));
                 assertEquals("A12345", pluginData.getJSONObject("ffe").getString("ffe_licence_number"));
+                assertEquals(0, rs.getInt(5));
             }
             try (ResultSet rs = conn.createStatement().executeQuery("SELECT COUNT(*) FROM tournament_player")) {
                 assertTrue(rs.next());
@@ -100,6 +101,40 @@ class EventSharlyChessApiTest {
                 assertTrue(rs.getString(2).contains("STANDARD"));
                 assertTrue(rs.next());
                 assertEquals("PROGRESSIVE_SCORES", rs.getString(1));
+            }
+        } finally {
+            Files.deleteIfExists(sce.toPath());
+        }
+    }
+
+    @Test
+    void buildSceMarksCheckedInPlayerFromAttendance() throws Exception {
+        Event event = new Event();
+        event.setName("Tournoi pointage");
+        event.setEventType(EventType.STANDARD);
+        event.setStartDate(LocalDateTime.of(2026, 3, 14, 9, 0));
+
+        DisplayPlayer pointed = new DisplayPlayer();
+        pointed.setName("Dupont");
+        pointed.setFirstname("Alice");
+        pointed.setCategory("SenF");
+        pointed.setAttendanceAt(LocalDateTime.of(2026, 3, 14, 8, 30));
+
+        DisplayPlayer notPointed = new DisplayPlayer();
+        notPointed.setName("Martin");
+        notPointed.setFirstname("Bob");
+        notPointed.setCategory("SenM");
+
+        File sce = SharlyChessSceBuilder.build(event, List.of(pointed, notPointed), Map.of());
+        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + sce.getAbsolutePath())) {
+            try (ResultSet rs = conn.createStatement()
+                    .executeQuery("SELECT last_name, check_in FROM player ORDER BY last_name")) {
+                assertTrue(rs.next());
+                assertEquals("DUPONT", rs.getString(1));
+                assertEquals(1, rs.getInt(2));
+                assertTrue(rs.next());
+                assertEquals("MARTIN", rs.getString(1));
+                assertEquals(0, rs.getInt(2));
             }
         } finally {
             Files.deleteIfExists(sce.toPath());

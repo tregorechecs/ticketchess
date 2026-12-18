@@ -23,13 +23,14 @@ import com.github.gcolin.registration.CancelMail;
 import com.github.gcolin.registration.RegistrationMail;
 import com.github.gcolin.platform.Mails;
 import com.github.gcolin.platform.SendMail;
-import io.jsonwebtoken.Jwts;
+import com.github.gcolin.auth.AuthTokens;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
-import java.util.List;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -229,8 +230,7 @@ public class RegisterService {
             LoggerFactory.getLogger(this.getClass().getName()).error("cannot send mail", e.toString());
         }
 
-        caches.getEvent().invalidateAll();
-        caches.getDebtCache().invalidateAll();
+        caches.invalidateEventAndDebt();
         promoteNextPendingSubscription(event);
         return true;
     }
@@ -423,13 +423,13 @@ public class RegisterService {
         String safeBaseUrl = baseUrl == null || baseUrl.isBlank() ? "" : baseUrl;
         String safeEmail = email == null ? "" : email.trim();
         String safeIssuer = issuer == null || issuer.isBlank() ? safeEmail : issuer.trim();
-        String jwt = Jwts.builder()
-                .subject(safeEmail)
-                .issuer(safeIssuer)
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60 * 24 * 30))
-                .signWith(config.getKeys(), Config.JWT_ALGORITHM)
-                .compact();
+        String jwt = AuthTokens.issue(
+                safeEmail,
+                safeIssuer,
+                AuthTokens.TYP_MAGIC_LOGIN,
+                AuthTokens.DEFAULT_LOGIN_TTL_MS,
+                Map.of(),
+                config.getKeys());
 
         String redirect = URLEncoder.encode("/event/my", StandardCharsets.UTF_8);
         String encodedJwt = URLEncoder.encode(jwt, StandardCharsets.UTF_8);

@@ -17,6 +17,22 @@
         <listener-class>com.github.gcolin.desk.WebSocketDeployer</listener-class>
     </listener>
 
+    <session-config>
+        <cookie-config>
+            <http-only>true</http-only>
+            <!-- secure left unset so local HTTP works; prod TLS is terminated at the reverse proxy -->
+        </cookie-config>
+    </session-config>
+
+    <filter>
+        <filter-name>SecurityHeadersFilter</filter-name>
+        <filter-class>com.github.gcolin.platform.SecurityHeadersFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>SecurityHeadersFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
     <filter>
         <filter-name>RequestContextFilter</filter-name>
         <filter-class>com.github.gcolin.platform.RequestContextFilter</filter-class>

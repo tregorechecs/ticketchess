@@ -4,12 +4,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.github.gcolin.platform.Config;
+import jakarta.ws.rs.NotFoundException;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.stream.Stream;
-import jakarta.ws.rs.WebApplicationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -75,5 +76,28 @@ class MembershipOptionFileServiceTest {
         noId.setMembershipOption(new MembershipOption());
         noId.setStoredName("x");
         assertThrows(WebApplicationException.class, () -> service.resolveStoredFile(noId));
+    }
+
+    @Test
+    void buildDownloadResponseStreamsExistingFile() throws Exception {
+        MembershipOptionFileService service = service();
+        MembershipOption option = new MembershipOption();
+        option.setId(9);
+        MembershipOptionFile file = new MembershipOptionFile();
+        file.setMembershipOption(option);
+        file.setStoredName("stored.pdf");
+        file.setOriginalName("my file.pdf");
+        file.setContentType("application/pdf");
+        Path path = service.resolveStoredFile(file);
+        Files.createDirectories(path.getParent());
+        Files.writeString(path, "pdf-bytes");
+
+        Response response = service.buildDownloadResponse(file);
+        assertEquals(200, response.getStatus());
+        assertEquals("application/pdf", response.getMediaType().toString());
+        assertEquals("attachment; filename*=UTF-8''my%20file.pdf", response.getHeaderString("Content-Disposition"));
+
+        Files.delete(path);
+        assertThrows(NotFoundException.class, () -> service.buildDownloadResponse(file));
     }
 }

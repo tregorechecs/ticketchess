@@ -41,6 +41,32 @@ class FindTest {
     }
 
     @Test
+    void customPlayerWithZeroLicenceDoesNotResolveRandomFidePlayer() throws Exception {
+        CustomPlayer customPlayer = new CustomPlayer();
+        customPlayer.setId(7);
+        customPlayer.setLicence("0");
+        when(customPlayerService.find(7)).thenReturn(customPlayer);
+
+        IPlayer result = find.player("@7", com.github.gcolin.event.EventType.SCOLAIRE);
+
+        Assertions.assertSame(customPlayer, result);
+        org.mockito.Mockito.verifyNoInteractions(luceneDb);
+    }
+
+    @Test
+    void customPlayerWithAtLicenceDoesNotLookupLucene() throws Exception {
+        CustomPlayer customPlayer = new CustomPlayer();
+        customPlayer.setId(7);
+        customPlayer.setLicence("@7");
+        when(customPlayerService.find(7)).thenReturn(customPlayer);
+
+        IPlayer result = find.player("@7", com.github.gcolin.event.EventType.SCOLAIRE);
+
+        Assertions.assertSame(customPlayer, result);
+        org.mockito.Mockito.verifyNoInteractions(luceneDb);
+    }
+
+    @Test
     void testPlayerWithCustomPlayerId() {
         CustomPlayer customPlayer = new CustomPlayer();
         customPlayer.setId(42);

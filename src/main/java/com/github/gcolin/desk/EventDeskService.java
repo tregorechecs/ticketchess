@@ -5,6 +5,10 @@ import com.github.gcolin.platform.ServiceUtils;
 import com.github.gcolin.auth.RoleCode;
 import com.github.gcolin.auth.RoleResolver;
 import com.github.gcolin.auth.UserAuthorizationDao;
+import com.github.gcolin.organisation.OrgConfig;
+import com.github.gcolin.organisation.Organisation;
+import com.github.gcolin.organisation.OrganisationDao;
+import com.github.gcolin.organisation.OrgScope;
 import com.github.gcolin.platform.AppContext;
 import com.github.gcolin.platform.Config;
 import com.github.gcolin.event.Event;
@@ -229,6 +233,94 @@ public class EventDeskService {
             RoleResolver roleResolver = new RoleResolver(config, new UserAuthorizationDao(), caches.getRoleCache());
             return roleResolver.hasRole(email, RoleCode.ARBITRE);
         });
+    }
+
+    /**
+     * True when {@code origin} matches the platform {@code baseurl} or an active organisation base URL.
+     * Used by the desk WebSocket {@code checkOrigin} allow-list (CSWSH defense).
+     */
+    public boolean isAllowedOrigin(String origin) {
+        if (origin == null || origin.isBlank()) {
+            return false;
+        }
+        String normalized = OrgConfig.normalizeBaseUrl(origin.trim());
+        String originHost = OrgConfig.hostOf(normalized);
+        return inContext(() -> {
+            Config config = AppContext.get().config();
+            String platform = OrgConfig.normalizeBaseUrl(config.platformProperty("baseurl", "http://localhost:8080"));
+            if (originsMatch(normalized, originHost, platform)) {
+                return true;
+            }
+            for (Organisation org : new OrganisationDao().findActive()) {
+                if (originsMatch(normalized, originHost, org.getBaseUrl())) {
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
+    /**
+     * True when {@code eventId} belongs to the organisation identified by {@code origin}
+     * (exact base URL or host match).
+     */
+    public boolean canAccessEventFromOrigin(Integer eventId, String origin) {
+        if (eventId == null || origin == null || origin.isBlank()) {
+            return false;
+        }
+        return inContext(() -> {
+            Organisation org = resolveOrgFromOrigin(origin);
+            if (org == null || !org.isActive() || org.getId() == null) {
+                return false;
+            }
+            int previousFilter = OrgScope.currentFilterOrgId();
+            OrgScope.disableFilter();
+            try {
+                Event event = new EventDao().find(eventId);
+                return event != null && org.getId().equals(event.getOrgId());
+            } finally {
+                if (previousFilter == OrgScope.FILTER_DISABLED) {
+                    OrgScope.disableFilter();
+                } else {
+                    OrgScope.enableFilter(previousFilter);
+                }
+            }
+        });
+    }
+
+    private Organisation resolveOrgFromOrigin(String origin) {
+        String normalized = OrgConfig.normalizeBaseUrl(origin.trim());
+        String originHost = OrgConfig.hostOf(normalized);
+        OrganisationDao dao = new OrganisationDao();
+        for (Organisation org : dao.findActive()) {
+            if (originsMatch(normalized, originHost, org.getBaseUrl())) {
+                return org;
+            }
+        }
+        if (originHost != null) {
+            Organisation byHost = dao.findByHost(originHost);
+            if (byHost != null && byHost.isActive()) {
+                return byHost;
+            }
+        }
+        String platform = OrgConfig.normalizeBaseUrl(
+                AppContext.get().config().platformProperty("baseurl", "http://localhost:8080"));
+        if (originsMatch(normalized, originHost, platform)) {
+            return dao.findActive().stream().findFirst().orElse(null);
+        }
+        return null;
+    }
+
+    private static boolean originsMatch(String normalizedOrigin, String originHost, String baseUrl) {
+        if (baseUrl == null || baseUrl.isBlank()) {
+            return false;
+        }
+        String normalizedBase = OrgConfig.normalizeBaseUrl(baseUrl);
+        if (normalizedOrigin.equalsIgnoreCase(normalizedBase)) {
+            return true;
+        }
+        String baseHost = OrgConfig.hostOf(normalizedBase);
+        return originHost != null && baseHost != null && originHost.equalsIgnoreCase(baseHost);
     }
 
     private void attachCashPayment(PlayerSubscription sub) {

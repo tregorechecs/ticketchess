@@ -311,7 +311,7 @@
       var schoolInput = document.getElementById('schoolId');
       if (schoolInput && (!schoolInput.value || schoolInput.value === '')) {
         e.preventDefault();
-        alert('{{#i18n}}school.label{{/i18n}}');
+        alert('{{#i18n}}school.required{{/i18n}}');
       }
     });
   }

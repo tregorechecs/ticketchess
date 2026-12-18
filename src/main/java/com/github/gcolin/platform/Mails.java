@@ -5,18 +5,22 @@ public final class Mails {
 
     private Mails() {}
 
+    /** Applies org branding then renders the mail template to HTML. */
+    public static String renderHtml(AbstractMail amail) throws Exception {
+        Config cfg = AppContext.get().config();
+        if (cfg != null) {
+            cfg.applyOrg(amail);
+        }
+        return new MailTemplate().render(amail.getTemplate(), amail);
+    }
+
     public static void send(SendMail fieldOverride, AbstractMail amail, String to, String subject) throws Exception {
         if (fieldOverride != null) {
             fieldOverride.send(amail, to, subject);
             return;
         }
         AppContext app = AppContext.get();
-        Config cfg = app.config();
-        if (cfg != null) {
-            cfg.applyOrg(amail);
-        }
-        SendMail renderer = app.sendMail();
-        String html = renderer != null ? new MailTemplate().render(amail.getTemplate(), amail) : "";
+        String html = app.sendMail() != null ? renderHtml(amail) : "";
         app.hookBus().mailSender().send(to, subject, html);
     }
 }

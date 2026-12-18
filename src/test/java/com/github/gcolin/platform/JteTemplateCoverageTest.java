@@ -34,7 +34,9 @@ public class JteTemplateCoverageTest extends PlaywrightBaseTest {
 
         page.navigate(BASE_URL + "/auth-sim");
         page.waitForLoadState();
-        page.locator("a[href*='email=test%40test.com']").click();
+        page.locator(
+                        "form[action$='/auth-sim/as']:has(input[name='email'][value='test@test.com']) button[type='submit']")
+                .click();
         page.waitForLoadState();
 
         String paymentPayerPath = createOwnedPaidPaymentPayerPath(page);
@@ -166,7 +168,21 @@ public class JteTemplateCoverageTest extends PlaywrightBaseTest {
     }
 
     private void assertTemplateRenders(Page page, String path, String templateName) {
-        page.navigate(BASE_URL + path);
+        // /payment/sim is POST-only (creates a pending payment then renders the status form).
+        if ("/payment/sim".equals(path)) {
+            page.evaluate(
+                    """
+                    () => {
+                      const f = document.createElement('form');
+                      f.method = 'POST';
+                      f.action = '/payment/sim';
+                      document.body.appendChild(f);
+                      f.submit();
+                    }
+                    """);
+        } else {
+            page.navigate(BASE_URL + path);
+        }
         page.waitForSelector("body", new Page.WaitForSelectorOptions().setState(WaitForSelectorState.ATTACHED));
 
         String title = page.title();

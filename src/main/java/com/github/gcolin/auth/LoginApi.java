@@ -3,22 +3,14 @@ package com.github.gcolin.auth;
 import com.github.gcolin.platform.RateLimit;
 import com.github.gcolin.platform.RequestContext;
 import com.github.gcolin.platform.AppContext;
-import com.github.gcolin.platform.Config;
-import com.github.gcolin.platform.Caches;
 import com.github.gcolin.platform.Redirects;
-import com.github.gcolin.auth.LoggedUser;
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.JwtException;
-import io.jsonwebtoken.Jwts;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.QueryParam;
-import jakarta.ws.rs.core.NewCookie;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.core.UriInfo;
 import java.net.URI;
-import java.util.Date;
 
 @Path("login")
 public class LoginApi {
@@ -32,14 +24,8 @@ public class LoginApi {
                     .build();
         }
 
-        final Claims claims;
-        try {
-            claims = Jwts.parser()
-                    .verifyWith(AppContext.get().config().getKeys())
-                    .build()
-                    .parseSignedClaims(jwt)
-                    .getPayload();
-        } catch (JwtException ex) {
+        Claims claims = AuthTokens.parse(jwt, AuthTokens.TYP_MAGIC_LOGIN);
+        if (claims == null) {
             return Response.status(Response.Status.UNAUTHORIZED)
                     .entity("Invalid or expired token")
                     .build();
@@ -52,30 +38,24 @@ public class LoginApi {
                     .build();
         }
 
-        RequestContext.require().request().getSession(true);
+        HttpServletRequest request = RequestContext.require().request();
+        AuthCookies.rotateSessionIfPresent(request);
+        if (request != null) {
+            request.getSession(true);
+        }
         RequestContext.require().loggedUser().setEmail(email);
         RequestContext.require().loggedUser().setUsername(claims.getIssuer() == null || claims.getIssuer().isBlank() ? email : claims.getIssuer());
         RequestContext.require().loggedUser().setLogged(true);
-        AppContext.get().caches().getDebtCache().invalidateAll();
-        AppContext.get().caches().getRoleCache().invalidateAll();
+        AppContext.get().caches().invalidateUser(email);
 
-        String rememberJwt = Jwts.builder()
-                .subject(email)
-                .issuer(RequestContext.require().loggedUser().getUsername())
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60 * 24 * 30))
-                .signWith(AppContext.get().config().getKeys(), Config.JWT_ALGORITHM)
-                .compact();
-
-        NewCookie newCookie = new NewCookie.Builder("remember_me")
-                .httpOnly(true)
-                .maxAge(60 * 60 * 24 * 30)
-                .path("/")
-                .value(rememberJwt)
-                .build();
+        String rememberJwt = AuthTokens.issue(
+                email,
+                RequestContext.require().loggedUser().getUsername(),
+                AuthTokens.TYP_SESSION,
+                AuthTokens.DEFAULT_SESSION_TTL_MS);
 
         URI redirectTo = Redirects.safeRedirect(redirectUri, RequestContext.require().uriInfo().getBaseUri(), RequestContext.require().uriInfo());
 
-        return Response.seeOther(redirectTo).cookie(newCookie).build();
+        return Response.seeOther(redirectTo).cookie(AuthCookies.rememberMe(rememberJwt)).build();
     }
 }

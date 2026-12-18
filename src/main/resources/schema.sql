@@ -257,3 +257,13 @@ CREATE TABLE IF NOT EXISTS user_authorization (
 
 CREATE INDEX IF NOT EXISTS idx_user_auth_email ON user_authorization (email);
 CREATE INDEX IF NOT EXISTS idx_user_auth_lookup ON user_authorization (email, role, scope_type, scope_id, active);
+
+CREATE TABLE IF NOT EXISTS cron_job (
+    id VARCHAR(64) PRIMARY KEY,
+    enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    hour_of_day INTEGER NOT NULL DEFAULT 3,
+    schedule_kind VARCHAR(32) NOT NULL,
+    last_run_at TIMESTAMP,
+    last_status VARCHAR(32),
+    last_message TEXT
+);

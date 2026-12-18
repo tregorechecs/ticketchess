@@ -188,17 +188,11 @@ class RegisterServiceTest {
         when(properties.getProperty("baseurl")).thenReturn("http://example.com");
         when(config.getKeys()).thenReturn(testSecretKey());
 
-        Cache<String, EventCache> eventCache = mock(Cache.class);
-        Cache<String, Double> debtCache = mock(Cache.class);
-        when(caches.getEvent()).thenReturn(eventCache);
-        when(caches.getDebtCache()).thenReturn(debtCache);
-
         boolean result = registerService.unregisterPlayerToEvent(1, "123456");
 
         Assertions.assertTrue(result);
         verify(sendMail).send(any(), eq("john@example.com"), eq("Confirmation annulation Chess Event"));
-        verify(eventCache).invalidateAll();
-        verify(debtCache).invalidateAll();
+        verify(caches).invalidateEventAndDebt();
     }
 
     @Test

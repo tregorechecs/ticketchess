@@ -94,9 +94,7 @@ public class PlayerSubscriptionAdminApi {
         }
 
         if (replaced > 0) {
-            AppContext.get().caches().getEvent().invalidateAll();
-            AppContext.get().caches().getAllEvents().invalidateAll();
-            AppContext.get().caches().getDebtCache().invalidateAll();
+            AppContext.get().caches().invalidateEventListsAndDebt();
         }
 
         UriBuilder uriBuilder = RequestContext.require().uriInfo().getBaseUriBuilder()

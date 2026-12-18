@@ -142,11 +142,7 @@ public class AdminApi {
     @Path("clear-cache")
     @RequireRole(RoleCode.ADMIN)
     public Response clearCache() {
-        AppContext.get().caches().getDebtCache().invalidateAll();
-        AppContext.get().caches().getRoleCache().invalidateAll();
-        AppContext.get().caches().getAllEvents().invalidateAll();
-        AppContext.get().caches().getEvent().invalidateAll();
-        AppContext.get().caches().getEventGroups().invalidateAll();
+        AppContext.get().caches().invalidateAll();
 
         URI redirect = Redirects.toSameOriginRelative(RequestContext.require().uriInfo().getBaseUriBuilder()
                 .path("admin")

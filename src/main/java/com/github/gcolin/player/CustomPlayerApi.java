@@ -16,6 +16,9 @@ import com.github.gcolin.registration.RegisterService;
 import com.github.gcolin.player.CustomPlayerDao;
 import com.github.gcolin.event.Event;
 import com.github.gcolin.event.EventDao;
+import com.github.gcolin.event.EventOptionType;
+import com.github.gcolin.event.EventType;
+import com.github.gcolin.school.School;
 import jakarta.servlet.ServletException;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DefaultValue;
@@ -79,9 +82,10 @@ public class CustomPlayerApi {
     @LoggedOnly
     @Path("new")
     public MustacheHtml newplayer(
-            @QueryParam("eventId") Integer eventId)
+            @QueryParam("eventId") Integer eventId,
+            @QueryParam("schoolId") Integer schoolId)
             throws ServletException, IOException {
-        return edit(null, eventId);
+        return edit(null, eventId, schoolId);
     }
 
     @GET
@@ -89,7 +93,8 @@ public class CustomPlayerApi {
     @Path("{id:\\d+}")
     public MustacheHtml edit(
             @PathParam("id") Integer id,
-            @QueryParam("eventId") Integer eventId)
+            @QueryParam("eventId") Integer eventId,
+            @QueryParam("schoolId") Integer schoolId)
             throws ServletException, IOException {
         Map<String, Object> model = new HashMap<String, Object>();
         model.put("eventId", eventId);
@@ -98,6 +103,7 @@ public class CustomPlayerApi {
         CustomPlayer player;
         if (id != null) {
             player = RequestContext.require().customPlayerDao().find(id);
+            requireOwnerOrArbitre(player);
         } else {
             player = new CustomPlayer();
             player.setLicence("");
@@ -109,10 +115,42 @@ public class CustomPlayerApi {
         }
         model.put("player", player);
         model.put("playerIdValue", player.getId() != null ? String.valueOf(player.getId()) : "");
+        model.put("hasPlayerId", player.getId() != null);
         model.put("genderMaleSelected", Boolean.TRUE.equals(player.getGender()));
         model.put("genderFemaleSelected", Boolean.FALSE.equals(player.getGender()));
-        model.put("canManageEvents", RequestContext.require().loggedUser() != null && RequestContext.require().loggedUser().canManageEvents());
+        enrichSchoolFields(model, eventId, schoolId);
         return new MustacheHtml(model, "player/customplayer.mustache");
+    }
+
+    private void enrichSchoolFields(Map<String, Object> model, Integer eventId, Integer schoolId) {
+        Event event = eventId != null ? RequestContext.require().eventDao().find(eventId) : null;
+        boolean scolaire = event != null && event.getEventType() == EventType.SCOLAIRE;
+        model.put("eventIsScolaire", scolaire);
+        String schoolDepartment = "";
+        String schoolType = "";
+        if (scolaire && event.getId() != null) {
+            schoolDepartment = nullToEmpty(RequestContext.require()
+                    .eventOptionDao()
+                    .findOptionValue(event.getId(), EventOptionType.SCHOOL_DEPARTMENT));
+            schoolType = nullToEmpty(RequestContext.require()
+                    .eventOptionDao()
+                    .findOptionValue(event.getId(), EventOptionType.SCHOOL_TYPE));
+        }
+        model.put("schoolDepartmentValue", schoolDepartment);
+        model.put("schoolTypeValue", schoolType);
+        model.put("schoolIdValue", schoolId != null ? String.valueOf(schoolId) : "");
+        String schoolLabel = "";
+        if (schoolId != null) {
+            School school = RequestContext.require().schoolDao().find(schoolId);
+            if (school != null) {
+                schoolLabel = school.displayLabel();
+            }
+        }
+        model.put("schoolLabel", schoolLabel);
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 
     @POST
@@ -129,23 +167,37 @@ public class CustomPlayerApi {
             @FormParam("elo") String elo,
             @FormParam("schoolId") Integer schoolId) {
 
-        if (id == null && eventId != null) {
-            String trimmedLicence = trim(licence);
-            if (trimmedLicence != null) {
-                var existingPlayer = RequestContext.require().find().player(trimmedLicence, null);
-                if (existingPlayer != null && !existingPlayer.isEditable()) {
-                    Event event = RequestContext.require().eventDao().find(eventId);
-                    Integer validatedSchoolId =
-                            com.github.gcolin.school.SchoolRegistrationSupport.requireValidSchoolId(event, schoolId);
-                    PlayerSubscription sub = RequestContext.require().registerService().registerPlayerToEvent(
-                            event, existingPlayer, RequestContext.require().loggedUser().getEmail(), validatedSchoolId);
-                    return redirectAfterRegister(eventId, sub);
-                }
+        String trimmedLicence = trim(licence);
+        // "0" is a common placeholder; Lucene treats numeric refs as FIDE ids and can match a random player.
+        if (id == null && eventId != null && isRealFfeLicence(trimmedLicence)) {
+            var existingPlayer = RequestContext.require().find().player(trimmedLicence, null);
+            if (existingPlayer != null && !existingPlayer.isEditable()) {
+                Event event = RequestContext.require().eventDao().find(eventId);
+                Integer validatedSchoolId =
+                        com.github.gcolin.school.SchoolRegistrationSupport.requireValidSchoolId(event, schoolId);
+                PlayerSubscription sub = RequestContext.require().registerService().registerPlayerToEvent(
+                        event, existingPlayer, RequestContext.require().loggedUser().getEmail(), validatedSchoolId);
+                return redirectAfterRegister(eventId, sub);
             }
         }
 
+        Event event = null;
+        Integer validatedSchoolId = null;
+        if (eventId != null) {
+            event = RequestContext.require().eventDao().find(eventId);
+            validatedSchoolId =
+                    com.github.gcolin.school.SchoolRegistrationSupport.requireValidSchoolId(event, schoolId);
+        }
+        boolean scolaire = event != null && event.getEventType() == EventType.SCOLAIRE;
+
+        CustomPlayer existing = null;
+        if (id != null) {
+            existing = RequestContext.require().customPlayerDao().find(id);
+            requireOwnerOrArbitre(existing);
+        }
+
         CustomPlayer player = new CustomPlayer();
-        player.setLicence(licence);
+        player.setLicence(scolaire || isPlaceholderLicence(trimmedLicence) ? "" : trimmedLicence);
         player.setName(name);
         player.setBirthDate(birthdate);
         player.setFirstname(firstname);
@@ -154,9 +206,7 @@ public class CustomPlayerApi {
 
         if (id != null) {
             player.setId(id);
-            if (RequestContext.require().loggedUser().hasRole(RoleCode.ARBITRE)) {
-                player.setCreationUser(RequestContext.require().loggedUser().getEmail());
-            }
+            player.setCreationUser(existing.getCreationUser());
         } else {
             player.setCreationUser(RequestContext.require().loggedUser().getEmail());
         }
@@ -164,14 +214,19 @@ public class CustomPlayerApi {
         if (id == null) {
             RequestContext.require().customPlayerDao().persist(player);
             RequestContext.require().customPlayerDao().flush();
+            // School / placeholder custom players are referenced as "@{id}" (subscription nr_ffe + licence).
+            if (scolaire || isPlaceholderLicence(trimmedLicence)) {
+                player.setLicence(player.getNrffe());
+                RequestContext.require().customPlayerDao().merge(player);
+            }
         } else {
+            if (scolaire || isPlaceholderLicence(trimmedLicence)) {
+                player.setLicence("@" + id);
+            }
             RequestContext.require().customPlayerDao().merge(player);
         }
 
-        if (eventId != null) {
-            Event event = RequestContext.require().eventDao().find(eventId);
-            Integer validatedSchoolId =
-                    com.github.gcolin.school.SchoolRegistrationSupport.requireValidSchoolId(event, schoolId);
+        if (event != null) {
             PlayerSubscription sub =
                     RequestContext.require().registerService().registerPlayerToEvent(
                             event, player, RequestContext.require().loggedUser().getEmail(), validatedSchoolId);
@@ -211,11 +266,37 @@ public class CustomPlayerApi {
         return Response.seeOther(uri).build();
     }
 
+    private void requireOwnerOrArbitre(CustomPlayer player) {
+        if (player == null) {
+            throw new WebApplicationException(Response.Status.NOT_FOUND);
+        }
+        LoggedUser user = RequestContext.require().loggedUser();
+        String email = user == null ? null : user.getEmail();
+        if (email != null
+                && (email.equalsIgnoreCase(player.getCreationUser()) || user.hasRole(RoleCode.ARBITRE))) {
+            return;
+        }
+        throw new WebApplicationException(Response.Status.FORBIDDEN);
+    }
+
     private String trim(String value) {
         if (value == null) {
             return null;
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /** True when the value can safely be resolved as an FFE/FIDE licence (not a custom-player placeholder). */
+    static boolean isRealFfeLicence(String licence) {
+        return licence != null && !isPlaceholderLicence(licence) && !licence.startsWith("@");
+    }
+
+    static boolean isPlaceholderLicence(String licence) {
+        if (licence == null || licence.isBlank()) {
+            return true;
+        }
+        String trimmed = licence.trim();
+        return "0".equals(trimmed) || trimmed.startsWith("@");
     }
 }

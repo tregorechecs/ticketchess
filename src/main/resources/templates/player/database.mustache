@@ -73,8 +73,8 @@
         el.textContent=message;
         el.classList.remove('d-none');
       }
-      async function fetchText(url){
-        const res=await fetch(url, {headers:{'Accept':'text/plain'}});
+      async function fetchText(url, method){
+        const res=await fetch(url, {method: method || 'GET', headers:{'Accept':'text/plain'}});
         if(!res.ok) throw new Error(await res.text());
         return await res.text();
       }
@@ -89,7 +89,7 @@
         btn.disabled = true;
         const originalText = btn.textContent;
         btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> {{#i18n}}action.downloadExtract{{/i18n}}';
-        try{ await fetchText('{{contextPath}}/database/ffe/download'); setStatus('{{#i18n}}database.downloadFfeOk{{/i18n}}'); }
+        try{ await fetchText('{{contextPath}}/database/ffe/download', 'POST'); setStatus('{{#i18n}}database.downloadFfeOk{{/i18n}}'); }
         catch(e){ setStatus(e.message, true); }
         loadDBInfo();
         btn.disabled = false;
@@ -101,7 +101,7 @@
         btn.disabled = true;
         const originalText = btn.textContent;
         btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> {{#i18n}}action.downloadExtract{{/i18n}}';
-        try{ await fetchText('{{contextPath}}/database/fide/download'); setStatus('{{#i18n}}database.downloadFideOk{{/i18n}}'); }
+        try{ await fetchText('{{contextPath}}/database/fide/download', 'POST'); setStatus('{{#i18n}}database.downloadFideOk{{/i18n}}'); }
         catch(e){ setStatus(e.message, true); }
         loadDBInfo();
         btn.disabled = false;
@@ -113,7 +113,7 @@
         btn.disabled = true;
         const originalText = btn.textContent;
         btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> {{#i18n}}database.reloading{{/i18n}}';
-        try{ await fetchText('{{contextPath}}/database/reload'); setStatus('{{#i18n}}database.reloadOk{{/i18n}}'); }
+        try{ await fetchText('{{contextPath}}/database/reload', 'POST'); setStatus('{{#i18n}}database.reloadOk{{/i18n}}'); }
         catch(e){ setStatus(e.message, true); }
         loadDBInfo();
         btn.disabled = false;

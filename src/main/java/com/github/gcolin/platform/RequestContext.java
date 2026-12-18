@@ -723,6 +723,10 @@ public final class RequestContext {
         return papiUlploadService;
     }
 
+    public void setSchoolDao(com.github.gcolin.school.SchoolDao schoolDao) {
+        this.schoolDao = schoolDao;
+    }
+
     public com.github.gcolin.school.SchoolDao schoolDao() {
         if (schoolDao == null) {
             schoolDao = new com.github.gcolin.school.SchoolDao();

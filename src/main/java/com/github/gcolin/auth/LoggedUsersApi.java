@@ -17,7 +17,7 @@ import java.util.Map;
 import com.github.gcolin.platform.MustacheHtml;
 
 @Path("logged-users")
-@RequireRole(RoleCode.ADMIN)
+@RequireRole(value = RoleCode.ADMIN, platformOnly = true)
 public class LoggedUsersApi {
 
     private static final DateTimeFormatter LAST_SEEN_FORMAT =

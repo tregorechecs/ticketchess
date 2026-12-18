@@ -15,14 +15,19 @@
               {{#hasUsers}}
               <div class="list-group list-group-flush">
                 {{#safeUsers}}
-                <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
-                   href="{{contextPath}}/auth-sim/as?email={{emailEncoded}}{{#hasAuthSimState}}&amp;state={{authSimState}}{{/hasAuthSimState}}">
-                  <span>
-                    <strong>{{name}}</strong>
-                    <span class="text-body-secondary d-block small">{{email}}</span>
-                  </span>
-                  <span class="badge text-bg-secondary">{{roleLabel}}</span>
-                </a>
+                <form method="post" action="{{contextPath}}/auth-sim/as" class="list-group-item list-group-item-action p-0 border-0">
+                  <input type="hidden" name="email" value="{{email}}">
+                  {{#hasAuthSimState}}
+                  <input type="hidden" name="state" value="{{authSimState}}">
+                  {{/hasAuthSimState}}
+                  <button type="submit" class="btn btn-link text-decoration-none text-body w-100 text-start d-flex justify-content-between align-items-center px-3 py-2">
+                    <span>
+                      <strong>{{name}}</strong>
+                      <span class="text-body-secondary d-block small">{{email}}</span>
+                    </span>
+                    <span class="badge text-bg-secondary">{{roleLabel}}</span>
+                  </button>
+                </form>
                 {{/safeUsers}}
               </div>
               {{/hasUsers}}

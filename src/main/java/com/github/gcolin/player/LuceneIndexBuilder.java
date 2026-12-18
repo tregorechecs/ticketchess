@@ -46,6 +46,45 @@ public final class LuceneIndexBuilder {
 
     private LuceneIndexBuilder() {}
 
+    /**
+     * Applies FFE Data.mdb into the live index without wiping FIDE/manual docs: add or update changed
+     * FFE players/clubs only.
+     */
+    public static FfeIncrementalStats incrementalFfeUpdate(Config config) throws IOException {
+        Path root = Path.of(config.getConfigDir());
+        Path shared = OrganisationFiles.sharedDir(config);
+        Path indexDir = root.resolve("lucene").resolve("index");
+        String mdbFile = shared.resolve("Data.mdb").toString();
+        if (!Files.exists(Path.of(mdbFile))) {
+            throw new IOException("Data.mdb not found: " + mdbFile);
+        }
+        boolean indexReady = false;
+        if (Files.exists(indexDir)) {
+            try (Directory probe = FSDirectory.open(indexDir)) {
+                indexReady = DirectoryReader.indexExists(probe);
+            }
+        }
+        if (!indexReady) {
+            logger.info("No Lucene index yet; falling back to full rebuild");
+            rebuild(config);
+            return new FfeIncrementalStats(0, 0, 0, 0);
+        }
+
+        boolean excludeAffTypeN =
+                Boolean.parseBoolean(config.getProperty("ffe.excludeAffTypeN", "false"));
+        IndexWriterConfig writerConfig = new IndexWriterConfig(createAnalyzer());
+        writerConfig.setOpenMode(IndexWriterConfig.OpenMode.APPEND);
+        writerConfig.setRAMBufferSizeMB(32);
+
+        logger.info("Incremental FFE update into {}", indexDir.toAbsolutePath());
+        try (Directory directory = FSDirectory.open(indexDir);
+                IndexWriter writer = new IndexWriter(directory, writerConfig)) {
+            FfeIncrementalStats stats = new FFELoader(excludeAffTypeN).loadIncremental(writer, mdbFile);
+            writer.commit();
+            return stats;
+        }
+    }
+
     /** Rebuilds {@code CONFIG_DIR/lucene/index} atomically via {@code index.build}. */
     public static void rebuild(Config config) throws IOException {
         Path root = Path.of(config.getConfigDir());

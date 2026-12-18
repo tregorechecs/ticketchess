@@ -227,8 +227,7 @@ public class EventRegisterApi {
                 .registerService()
                 .registerPlayerToEvent(
                         eventId, nrffe, RequestContext.require().loggedUser().getEmail(), validatedSchoolId);
-        AppContext.get().caches().getEvent().invalidateAll();
-        AppContext.get().caches().getDebtCache().invalidateAll();
+        AppContext.get().caches().invalidateEventAndDebt();
         if (sub == null) {
             PlayerPendingSubscription pending = RequestContext.require().playerPendingSubscriptionDao().findByEventAndNrffe(event, nrffe);
             if (pending == null) {
@@ -319,8 +318,7 @@ public class EventRegisterApi {
             PlayerSubscription removed = RequestContext.require().playerSubscriptionDao().findWithEvent(subId);
             RequestContext.require().playerSubscriptionOptionDao().removeByPlayerSubscription(subId);
             RequestContext.require().playerSubscriptionDao().remove(subId);
-            AppContext.get().caches().getEvent().invalidateAll();
-            AppContext.get().caches().getDebtCache().invalidateAll();
+            AppContext.get().caches().invalidateEventAndDebt();
             if (removed != null && removed.getEvent() != null) {
                 RequestContext.require().registerService().promoteNextPendingSubscription(removed.getEvent());
             }
@@ -383,8 +381,7 @@ public class EventRegisterApi {
             }
         }
 
-        AppContext.get().caches().getEvent().invalidateAll();
-        AppContext.get().caches().getDebtCache().invalidateAll();
+        AppContext.get().caches().invalidateEventAndDebt();
 
         URI uri = RequestContext.require().uriInfo().getBaseUriBuilder()
                 .path("event")

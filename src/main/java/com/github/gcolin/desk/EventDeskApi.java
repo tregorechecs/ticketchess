@@ -1,22 +1,16 @@
 package com.github.gcolin.desk;
 
+import com.github.gcolin.auth.AuthTokens;
 import com.github.gcolin.auth.RequireRole;
 import com.github.gcolin.platform.RequestContext;
 import com.github.gcolin.platform.AppContext;
-import com.github.gcolin.platform.Config;
 import com.github.gcolin.event.Event;
 import com.github.gcolin.auth.RoleCode;
-import com.github.gcolin.desk.EventDeskEventDto;
-import com.github.gcolin.desk.EventDeskService;
-import com.github.gcolin.auth.LoggedUser;
-import com.github.gcolin.event.EventDao;
-import io.jsonwebtoken.Jwts;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,15 +28,15 @@ public class EventDeskApi {
         }
         List<EventDeskEventDto> events = AppContext.get().eventDeskService().collectionSnapshots(eventId);
         List<Integer> eventIds = events.stream().map(EventDeskEventDto::getId).toList();
-        String deskTicket = Jwts.builder()
-                .subject(RequestContext.require().loggedUser().getEmail())
-                .claim("eventId", eventId)
-                .claim("eventIds", eventIds)
-                .claim("scope", "desk")
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60 * 12))
-                .signWith(AppContext.get().config().getKeys(), Config.JWT_ALGORITHM)
-                .compact();
+        String deskTicket = AuthTokens.issue(
+                RequestContext.require().loggedUser().getEmail(),
+                RequestContext.require().loggedUser().getEmail(),
+                AuthTokens.TYP_DESK,
+                AuthTokens.DEFAULT_DESK_TTL_MS,
+                Map.of(
+                        "eventId", eventId,
+                        "eventIds", eventIds,
+                        "scope", AuthTokens.TYP_DESK));
         Map<String, Object> model = new HashMap<>();
         model.put("event", event);
         model.put("eventsJson", EventDeskJson.toJson(events));

@@ -1,21 +1,12 @@
 package com.github.gcolin.event;
 
 import com.github.gcolin.auth.RequireRole;
-import com.github.gcolin.platform.RequestContext;
-import com.github.gcolin.platform.AppContext;
-import com.github.gcolin.event.Event;
 import com.github.gcolin.auth.RoleCode;
-import com.github.gcolin.registration.PlayerSubscription;
+import com.github.gcolin.platform.RequestContext;
 import com.github.gcolin.player.IPlayer;
+import com.github.gcolin.registration.PlayerSubscription;
 import com.github.gcolin.registration.PlayerSubscriptionStatus;
-import com.github.gcolin.player.Find;
-import com.github.gcolin.event.EventDao;
-import com.github.gcolin.registration.PlayerSubscriptionDao;
-import com.github.gcolin.platform.BroadcastMail;
-import com.github.gcolin.platform.MailTemplate;
-import com.github.gcolin.platform.SendMail;
-import com.github.gcolin.platform.Config;
-import io.jsonwebtoken.Jwts;
+import com.github.gcolin.platform.MustacheHtml;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.FormParam;
 import jakarta.ws.rs.GET;
@@ -26,11 +17,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.core.UriInfo;
 import java.net.URI;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.util.Date;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -38,12 +25,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.commonmark.node.Node;
-import org.commonmark.parser.Parser;
-import org.commonmark.renderer.html.HtmlRenderer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.github.gcolin.platform.MustacheHtml;
 
 @Path("event/{id:\\d+}/mail")
 @RequireRole(RoleCode.ARBITRE)
@@ -70,24 +53,7 @@ public class EventMailApi {
     public Response preview(
             @PathParam("id") Integer eventId, @FormParam("body") String body, @FormParam("bcc") boolean bcc) {
         Event event = RequestContext.require().eventDao().find(eventId);
-        Parser parser = Parser.builder().build();
-        Node document = parser.parse(body == null ? "" : body);
-        HtmlRenderer renderer = HtmlRenderer.builder().escapeHtml(true).build();
-
-        BroadcastMail mail = new BroadcastMail();
-        mail.setEventName(event.getName());
-        mail.setName(bcc ? "" : "NOM Prénom");
-        mail.setBody(renderer.render(document));
-
-        try {
-            AppContext.get().config().applyOrg(mail);
-            MailTemplate tmpl = new MailTemplate();
-            String html = tmpl.render(mail.getTemplate(), mail);
-            return Response.ok(html, MediaType.TEXT_HTML).build();
-        } catch (Exception e) {
-            logger.error("Failed to render mail preview for event {}: {}", eventId, e.getMessage());
-            return Response.serverError().build();
-        }
+        return SubscriptionBroadcastMail.preview(event.getName(), body, bcc, "event", eventId);
     }
 
     @POST
@@ -108,25 +74,16 @@ public class EventMailApi {
         boolean batched = "true".equals(sendInBatches);
         boolean bcc = batched || "true".equals(sendAsBcc);
 
-        int sent = bcc
-            ? sendBccMails(
-                event,
+        int sent = SubscriptionBroadcastMail.send(
+                event.getName(),
                 subscriptions,
                 body,
                 subject,
                 subscriptionStatus,
-                useRecipientFilter,
-                selectedSubscriptionIds,
-                eventId,
-                batched)
-            : sendIndividualMails(
-                event,
-                subscriptions,
-                body,
-                subject,
-                subscriptionStatus,
-                useRecipientFilter,
-                selectedSubscriptionIds,
+                sub -> selectedMatches(sub, useRecipientFilter, selectedSubscriptionIds),
+                bcc,
+                batched,
+                "event",
                 eventId);
 
         URI location = RequestContext.require().uriInfo().getBaseUriBuilder()
@@ -134,83 +91,6 @@ public class EventMailApi {
                 .queryParam("sent", sent)
                 .build(eventId);
         return Response.seeOther(location).build();
-    }
-
-    private int sendBccMails(
-            Event event,
-            List<PlayerSubscription> subscriptions,
-            String body,
-            String subject,
-            String subscriptionStatus,
-            boolean useRecipientFilter,
-            Set<Integer> selectedSubscriptionIds,
-            Integer eventId,
-            boolean batched) {
-        List<String> bccAddresses = new ArrayList<>();
-        for (PlayerSubscription sub : subscriptions) {
-            if (statusMatches(sub, subscriptionStatus)
-                    && selectedMatches(sub, useRecipientFilter, selectedSubscriptionIds)
-                    && isValidCreationUser(sub)) {
-                bccAddresses.add(sub.getCreationUser());
-            }
-        }
-        if (bccAddresses.isEmpty()) {
-            return 0;
-        }
-        try {
-            BroadcastMail mail = buildBroadcastMail(event, body, "", null);
-            if (batched) {
-                return AppContext.get().sendMail().sendBccBatched(mail, bccAddresses, subject);
-            }
-            AppContext.get().sendMail().sendBcc(mail, bccAddresses, subject);
-            return bccAddresses.size();
-        } catch (Exception e) {
-            logger.error("Failed to send BCC broadcast mail for event {}: {}", eventId, e.getMessage());
-            return 0;
-        }
-    }
-
-    private int sendIndividualMails(
-            Event event,
-            List<PlayerSubscription> subscriptions,
-            String body,
-            String subject,
-            String subscriptionStatus,
-            boolean useRecipientFilter,
-            Set<Integer> selectedSubscriptionIds,
-            Integer eventId) {
-        int sent = 0;
-        for (PlayerSubscription sub : subscriptions) {
-            if (statusMatches(sub, subscriptionStatus)
-                    && selectedMatches(sub, useRecipientFilter, selectedSubscriptionIds)
-                    && isValidCreationUser(sub)) {
-                try {
-                    IPlayer player = RequestContext.require().find().player(sub.getNrFfe(), null);
-                    String fullName = player != null ? player.getFullname() : "";
-                    BroadcastMail mail = buildBroadcastMail(event, body, fullName, sub.getCreationUser());
-                    AppContext.get().sendMail().send(mail, sub.getCreationUser(), subject);
-                    sent++;
-                } catch (Exception e) {
-                    logger.error("Failed to send broadcast mail for event {}: {}", eventId, e.getMessage());
-                }
-            }
-        }
-        return sent;
-    }
-
-    private boolean statusMatches(PlayerSubscription sub, String subscriptionStatus) {
-        if (subscriptionStatus == null || subscriptionStatus.isEmpty()) {
-            return sub.getStatus() != PlayerSubscriptionStatus.CANCELLED;
-        }
-        try {
-            return sub.getStatus() == PlayerSubscriptionStatus.valueOf(subscriptionStatus);
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
-    }
-
-    private boolean isValidCreationUser(PlayerSubscription sub) {
-        return sub.getCreationUser() != null && !sub.getCreationUser().isEmpty();
     }
 
     private boolean selectedMatches(
@@ -235,7 +115,8 @@ public class EventMailApi {
         List<PlayerSubscription> subscriptions = RequestContext.require().playerSubscriptionDao().findByEvent(event);
         List<MailRecipient> recipients = new ArrayList<>();
         for (PlayerSubscription sub : subscriptions) {
-            if (!isValidCreationUser(sub) || sub.getStatus() == PlayerSubscriptionStatus.CANCELLED) {
+            if (!SubscriptionBroadcastMail.isValidCreationUser(sub)
+                    || sub.getStatus() == PlayerSubscriptionStatus.CANCELLED) {
                 continue;
             }
             IPlayer player = null;
@@ -256,29 +137,6 @@ public class EventMailApi {
             return a.getFirstname().compareToIgnoreCase(b.getFirstname());
         });
         return recipients;
-    }
-
-    private BroadcastMail buildBroadcastMail(Event event, String body, String playerName, String emailAddress) {
-        BroadcastMail mail = new BroadcastMail();
-        mail.setEventName(event.getName());
-        mail.setName(playerName);
-        Parser parser = Parser.builder().build();
-        Node document = parser.parse(body);
-        HtmlRenderer renderer = HtmlRenderer.builder().escapeHtml(true).build();
-        mail.setBody(renderer.render(document));
-        
-        if (emailAddress != null && !emailAddress.isBlank()) {
-            String jwt = Jwts.builder()
-                .subject(emailAddress.trim())
-                .issuer(event.getName())
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60 * 24 * 30))
-                .signWith(AppContext.get().config().getKeys(), Config.JWT_ALGORITHM)
-                .compact();
-            String loginUrl = RequestContext.require().uriInfo().getBaseUri() + "login?jwt=" + URLEncoder.encode(jwt, StandardCharsets.UTF_8);
-            mail.setLoginUrl(loginUrl);
-        }
-        return mail;
     }
 
     public static class MailRecipient {
