@@ -6,6 +6,13 @@ Source de vérité schéma : `src/main/resources/schema.sql`.
 
 ## Sommaire
 
+Schémas :
+
+- [Vue d'ensemble](#vue-densemble)
+- [Événements et inscriptions](#evenements-et-inscriptions)
+- [Adhésions et licences](#adhesions-et-licences)
+- [Organisation et autorisations](#organisation-et-autorisations)
+
 | Entité | Table | Hérite de |
 |--------|-------|-----------|
 | [TimedEntity](#timedentity) | — (classe de base) | — |
@@ -18,6 +25,8 @@ Source de vérité schéma : `src/main/resources/schema.sql`.
 | [EventCollectionOption](#eventcollectionoption) | `eventcollectionoption` | — |
 | [Event](#event) | `event` | — |
 | [EventOption](#eventoption) | `eventoption` | — |
+| [School](#school) | `school` | — |
+| [LicenceSchool](#licenceschool) | `licence_school` | — |
 | [PlayerSubscription](#playersubscription) | `player_subscription` | TimedEntity |
 | [PlayerSubscriptionOption](#playersubscriptionoption) | `player_subscription_option` | TimedEntity |
 | [PlayerPendingSubscription](#playerpendingsubscription) | `player_pending_subscription` | TimedEntity |
@@ -28,6 +37,28 @@ Source de vérité schéma : `src/main/resources/schema.sql`.
 | [MembershipOption](#membershipoption) | `membership_option` | TimedEntity |
 | [MembershipOptionSubscription](#membershipoptionsubscription) | `membership_option_subscription` | TimedEntity |
 | [MembershipOptionFile](#membershipoptionfile) | `membership_option_file` | TimedEntity |
+
+---
+
+## Vue d'ensemble
+
+Multi-tenant par `Organisation` : les tables métier portent un `org_id` (sans FK SQL vers `organisation`). Les autorisations sont scopées globalement ou vers un événement / groupe.
+
+```mermaid
+flowchart TB
+  org[Organisation]
+  events[Evenements]
+  memberships[Adhesions]
+  auth[Autorisations]
+  school[Ecoles]
+
+  org -->|"org_id"| events
+  org -->|"org_id"| memberships
+  org -->|"scopes EVENT / EVENT_GROUP"| auth
+  events -->|"inscriptions scolaires"| school
+```
+
+Détail des relations : [événements](#evenements-et-inscriptions), [adhésions](#adhesions-et-licences), [organisation et auth](#organisation-et-autorisations).
 
 ---
 
@@ -191,7 +222,7 @@ Implémente `IPlayer` (joueurs hors annuaire FFE).
 | `priceCents` | `pricecents` | `Long` | oui | `price` (BigDecimal) dérivé en Java |
 | `youngPriceCents` | `youngpricecents` | `Long` | oui | `youngPrice` dérivé en Java |
 | `status` | `status_id` | `EventStatus` (ORDINAL) | non | `DRAFT`, `ACTIVE`, `ONGOING`, `COMPLETED` |
-| `eventType` | `event_type` | `EventType` (ORDINAL) | non | `STANDARD`, `RAPID`, `BLITZ` |
+| `eventType` | `event_type` | `EventType` (ORDINAL) | non | `STANDARD`, `RAPID`, `BLITZ`, `SCOLAIRE` |
 | `eventGroup` | `event_group_id` | `EventGroup` | oui | FK |
 | `eventCollection` | `big_event_id` | `EventCollection` | oui | FK |
 | `subscriptions` | — | `List<PlayerSubscription>` | | chargé à la demande (`EventDao`) |
@@ -208,7 +239,7 @@ Implémente `IPlayer` (joueurs hors annuaire FFE).
 | Champ | Colonne | Type | Nullable | Notes |
 |-------|---------|------|----------|-------|
 | `id` | `id` | `Integer` | PK, IDENTITY | |
-| `optionType` | `option_type` | `EventOptionType` | non | `FFE_ID`, `FFE_PASSWORD`, `MAX_ELO`, `MIN_ELO`, `MAX_SUBSCRIPTIONS`, `ROUNDS`, `CADENCE`, `CLUB_REF`, `PAIRING`, `POINTAGE` |
+| `optionType` | `option_type` | `EventOptionType` | non | `FFE_ID`, `FFE_PASSWORD`, `MAX_ELO`, `MIN_ELO`, `MAX_SUBSCRIPTIONS`, `ROUNDS`, `CADENCE`, `CLUB_REF`, `PAIRING`, `POINTAGE`, `SCHOOL_DEPARTMENT`, `SCHOOL_TYPE` |
 | `event` | `event_id` | `Event` | oui | FK |
 | `value` | `option_value` | `String(255)` | non | |
 
@@ -230,8 +261,40 @@ Implémente `IPlayer` (joueurs hors annuaire FFE).
 | `payment` | `payment_id` | `Payment` | oui | FK |
 | `amountCents` | `amountcents` | `Long` | oui | |
 | `attendanceAt` | `attendance_at` | `LocalDateTime` | oui | pointage |
+| `schoolId` | `school_id` | `Integer` | oui | FK `school` ; obligatoire si event `SCOLAIRE` |
 | `player` | — | `DisplayPlayer` | | transient |
 | + TimedEntity | | | | `created_at`, `updated_at` |
+
+---
+
+## School
+
+`com.github.gcolin.school.School` → table `school`
+
+Annuaire national (UAI). Index : `(code_departement, type_etablissement, name)`.
+
+| Champ | Colonne | Type | Nullable | Notes |
+|-------|---------|------|----------|-------|
+| `id` | `id` | `Integer` | PK, IDENTITY | |
+| `uai` | `uai` | `String(16)` | non | unique |
+| `name` | `name` | `String(255)` | non | |
+| `commune` | `commune` | `String(255)` | non | |
+| `codeDepartement` | `code_departement` | `String(3)` | non | ex. `034` |
+| `typeEtablissement` | `type_etablissement` | `String(32)` | non | `Ecole` / `College` / `Lycee` |
+
+---
+
+## LicenceSchool
+
+`com.github.gcolin.school.LicenceSchool` → table `licence_school`
+
+Lien persistant licence FFE ↔ école (préremplissage inscription).
+
+| Champ | Colonne | Type | Nullable | Notes |
+|-------|---------|------|----------|-------|
+| `nrFfe` | `nr_ffe` | `String(255)` | PK | |
+| `schoolId` | `school_id` | `Integer` | non | FK `school` |
+| `updatedAt` | `updated_at` | `LocalDateTime` | oui | |
 
 ---
 
@@ -265,6 +328,7 @@ Implémente `IPlayer` (joueurs hors annuaire FFE).
 | `nrFfe` | `nr_ffe` | `String(255)` | oui | |
 | `creationUser` | `creation_user` | `String(255)` | oui | |
 | `event` | `event_id` | `Event` | non | FK |
+| `schoolId` | `school_id` | `Integer` | oui | FK `school` |
 | + TimedEntity | | | | `created_at`, `updated_at` |
 
 ---
@@ -402,25 +466,229 @@ Implémente `IPlayer` (joueurs hors annuaire FFE).
 
 ---
 
-## Relations principales
+## Événements et inscriptions
 
+`Event` et ses satellites. `org_id` sur `Event`, `EventGroup` et `EventCollection` est logique (pas de FK SQL vers `organisation`).
+
+```mermaid
+erDiagram
+  EventGroup ||--o{ Event : "event_group_id"
+  EventCollection ||--o{ Event : "big_event_id"
+  EventCollection ||--o{ EventCollectionOption : "big_event_id"
+  Event ||--o{ EventOption : "event_id"
+  Event ||--o{ PlayerSubscription : "event_id"
+  Event ||--o{ PlayerPendingSubscription : "event_id"
+  Payment ||--o{ PlayerSubscription : "payment_id"
+  Payment ||--o{ PlayerSubscriptionOption : "payment_id"
+  PlayerSubscription ||--o{ PlayerSubscriptionOption : "player_subscription_id"
+  School ||--o{ PlayerSubscription : "school_id"
+  School ||--o{ PlayerPendingSubscription : "school_id"
+  School ||--o{ LicenceSchool : "school_id"
+
+  EventGroup {
+    int id PK
+    int org_id
+    string name
+    string shortname
+  }
+
+  EventCollection {
+    int id PK
+    int org_id
+    string name
+  }
+
+  EventCollectionOption {
+    int id PK
+    int big_event_id FK
+    string option_type
+    string option_value
+  }
+
+  Event {
+    int id PK
+    int org_id
+    string name
+    timestamp start_date
+    int status_id
+    int event_type
+    int event_group_id FK
+    int big_event_id FK
+  }
+
+  EventOption {
+    int id PK
+    int event_id FK
+    string option_type
+    string option_value
+  }
+
+  PlayerSubscription {
+    int id PK
+    int event_id FK
+    int payment_id FK
+    int school_id FK
+    string nr_ffe
+    int status
+  }
+
+  PlayerSubscriptionOption {
+    int id PK
+    int player_subscription_id FK
+    int payment_id FK
+    int status
+  }
+
+  PlayerPendingSubscription {
+    int id PK
+    int event_id FK
+    int school_id FK
+    string nr_ffe
+  }
+
+  Payment {
+    bigint id PK
+    string useremail
+    string status
+    string type
+    bigint amountcents
+  }
+
+  School {
+    int id PK
+    string uai
+    string name
+    string code_departement
+  }
+
+  LicenceSchool {
+    string nr_ffe PK
+    int school_id FK
+  }
 ```
-Organisation
-  ├── settings_json (identité, Stripe, OAuth, mail, facture…)
-  └── (org_id) ClubSeason, License, Event, EventGroup, EventCollection
 
-EventGroup ──< Event >── EventCollection
-               │  │
-               │  └── EventOption (*)
-               └── PlayerSubscription >── Payment
-               └── PlayerPendingSubscription
+---
 
-EventCollection ── EventCollectionOption
+## Adhésions et licences
 
-ClubSeason ──< Membership >── Payment
-           └── MembershipOption >── License
-                                └── MembershipOptionSubscription
-                                └── MembershipOptionFile
+Saison club, licences tarifées, adhésions et options. `org_id` sur `ClubSeason` et `License` est logique.
 
-License ── LicensePrice
+```mermaid
+erDiagram
+  ClubSeason ||--o{ Membership : "season_id"
+  ClubSeason ||--o{ MembershipOption : "season_id"
+  License ||--o{ LicensePrice : "license_id"
+  License ||--o{ MembershipOption : "license_id"
+  Membership ||--o{ MembershipOptionSubscription : "membership_id"
+  MembershipOption ||--o{ MembershipOptionSubscription : "membership_option_id"
+  MembershipOption ||--o{ MembershipOptionFile : "membership_option_id"
+  Payment ||--o{ Membership : "payment_id"
+
+  ClubSeason {
+    int id PK
+    int org_id
+    string name
+    boolean is_current
+  }
+
+  License {
+    int id PK
+    int org_id
+    string name
+    string access_rule
+  }
+
+  LicensePrice {
+    int id PK
+    int license_id FK
+    string category
+    int price_cents
+  }
+
+  Membership {
+    int id PK
+    int season_id FK
+    int payment_id FK
+    string creation_user
+    string nr_ffe
+    string status
+    int amountcents
+  }
+
+  MembershipOption {
+    int id PK
+    int season_id FK
+    int license_id FK
+    string option_type
+    string option_value
+    int amount_cents
+  }
+
+  MembershipOptionSubscription {
+    int id PK
+    int membership_id FK
+    int membership_option_id FK
+    string nr_ffe
+  }
+
+  MembershipOptionFile {
+    int id PK
+    int membership_option_id FK
+    string original_name
+    string stored_name
+  }
+
+  Payment {
+    bigint id PK
+    string useremail
+    string status
+    string type
+    bigint amountcents
+  }
 ```
+
+---
+
+## Organisation et autorisations
+
+`Organisation` stocke l’identité et la config dans `settings_json`. `UserAuthorization` n’a pas d’`org_id` : grants globaux à l’instance, ou scopés vers un `Event` / `EventGroup` via `(scope_type, scope_id)`.
+
+```mermaid
+erDiagram
+  Organisation {
+    int id PK
+    string base_url
+    boolean active
+    string settings_json
+  }
+
+  UserAuthorization {
+    int id PK
+    string email
+    string role
+    string scope_type
+    int scope_id
+    boolean active
+  }
+
+  Event {
+    int id PK
+    int org_id
+    string name
+  }
+
+  EventGroup {
+    int id PK
+    int org_id
+    string name
+  }
+
+  UserAuthorization }o--o| Event : "scope EVENT"
+  UserAuthorization }o--o| EventGroup : "scope EVENT_GROUP"
+```
+
+Notes :
+
+- Pas de FK SQL entre `UserAuthorization.scope_id` et `event` / `event_group`.
+- Pas de FK SQL entre les `org_id` métier et `organisation.id`.
+- `CustomPlayer` est indépendant (joueurs hors annuaire FFE, sans lien org).
