@@ -10,7 +10,7 @@ Application web de gestion d'événements et d'inscriptions pour clubs d'échecs
 ## Démarrage rapide (développement)
 
 ```bash
-git clone https://github.com/gcolin/ticketchess.git
+git clone https://github.com/tregorechecs/ticketchess.git
 cd ticketchess
 cp params.properties.example params.properties
 ```
@@ -139,7 +139,7 @@ Alternative sans Docker : charger une sauvegarde dans H2 (voir [MANUAL.md](MANUA
 
 ## Documentation
 
-- **Site en ligne** : [gcolin.github.io/ticketchess](https://gcolin.github.io/ticketchess/) (MkDocs, publié sur GitHub Pages à chaque push sur `master`)
+- **Site en ligne** : [tregorechecs.github.io/ticketchess](https://tregorechecs.github.io/ticketchess/) (MkDocs, publié sur GitHub Pages à chaque push sur `master`)
 - Manuel des commandes : [MANUAL.md](MANUAL.md)
 - Sources MkDocs : [`src/main/doc/`](src/main/doc/) (MkDocs)
 - Contribution : [CONTRIBUTING.md](CONTRIBUTING.md)

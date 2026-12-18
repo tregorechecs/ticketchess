@@ -37,7 +37,7 @@ public class OrgConfig {
     public static final String KEY_PLUGINS = "plugins";
 
     /** Public source repository URL (AGPL). Not configurable per organisation. */
-    public static final String SOURCE_URL = "https://github.com/gcolin/ticketchess";
+    public static final String SOURCE_URL = "https://github.com/tregorechecs/ticketchess";
 
     private static final Set<String> SCOPED_KEYS =
             Set.of("title", "contact.url", "membership.notif.emails", KEY_PLUGINS);

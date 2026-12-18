@@ -182,7 +182,7 @@ Exemple de structure, sans valeur secrète :
 ```properties
 testmode=false
 baseurl=https://echecs.example.org
-source.url=https://github.com/gcolin/ticketchess
+source.url=https://github.com/tregorechecs/ticketchess
 
 oauth.clientId=<identifiant à renseigner sur le serveur>
 oauth.clientSecret=<secret à renseigner sur le serveur>
