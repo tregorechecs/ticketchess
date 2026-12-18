@@ -8,6 +8,8 @@ import com.github.gcolin.platform.plugin.PluginIds;
 import com.github.gcolin.registration.EventRegisterApi;
 import com.github.gcolin.registration.PlayerSubscriptionAdminApi;
 import com.github.gcolin.registration.PlayerSubscriptionOptionApi;
+import com.github.gcolin.school.SchoolAdminApi;
+import com.github.gcolin.school.SchoolSearchApi;
 import java.util.Collection;
 import java.util.List;
 import org.glassfish.jersey.server.ResourceConfig;
@@ -26,6 +28,7 @@ public class EventsFeatureModule extends AbstractFeatureModule {
                 EventAdminApi.class,
                 EventCollectionApi.class,
                 EventCollectionMailApi.class,
+                EventCollectionSharlyChessApi.class,
                 EventCollectionStatisticsApi.class,
                 EventCsvApi.class,
                 EventGroupApi.class,
@@ -33,12 +36,15 @@ public class EventsFeatureModule extends AbstractFeatureModule {
                 EventMailApi.class,
                 EventStatisticsApi.class,
                 EventPapiApi.class,
+                EventSharlyChessApi.class,
                 EventRegisterApi.class,
                 PlayerSubscriptionAdminApi.class,
                 PlayerSubscriptionOptionApi.class,
                 EventsApi.class,
                 MyEventsApi.class,
-                StatisticsApi.class);
+                StatisticsApi.class,
+                SchoolSearchApi.class,
+                SchoolAdminApi.class);
     }
 
     @Override
@@ -48,7 +54,9 @@ public class EventsFeatureModule extends AbstractFeatureModule {
 
     @Override
     public Collection<AdminTile> adminTiles() {
-        return List.of(new AdminTile("events", "admin.features.events", "/admin/events", PluginIds.EVENTS));
+        return List.of(
+                new AdminTile("events", "admin.features.events", "/admin/events", PluginIds.EVENTS),
+                new AdminTile("schools", "school.admin.title", "/school-admin", PluginIds.EVENTS));
     }
 
     @Override
@@ -61,6 +69,8 @@ public class EventsFeatureModule extends AbstractFeatureModule {
                 "/eventgroup",
                 "/admin/events",
                 "/playersubscription",
-                "/dashboard");
+                "/dashboard",
+                "/school",
+                "/school-admin");
     }
 }

@@ -216,6 +216,9 @@ public class Event implements OrgOwned {
     }
 
     public boolean isFree() {
+        if (eventType == EventType.SCOLAIRE) {
+            return true;
+        }
         return getPriceCents() == 0L && getYoungPriceCents() == 0L;
     }
 

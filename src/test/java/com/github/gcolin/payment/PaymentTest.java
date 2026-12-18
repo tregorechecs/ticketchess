@@ -37,9 +37,9 @@ public class PaymentTest extends PlaywrightBaseTest {
         // Select type
         page.selectOption("#type", "CARD");
 
-        // Fill amount
-        Locator amountInput = page.locator("#amount");
-        amountInput.fill("25.50");
+        // Fill amount (cents)
+        Locator amountInput = page.locator("#amountCents");
+        amountInput.fill("2550");
 
         // Submit form
         Locator submitButton = page.locator("button[type='submit']");
@@ -79,6 +79,8 @@ public class PaymentTest extends PlaywrightBaseTest {
         page.locator("#firstname").fill(firstname);
         page.locator("#birthdate").fill("2000-10-10");
         page.locator("#manualForm button[type='submit']").click();
+        page.locator("#phone").fill("0612345678");
+        page.locator("#communeDuDomicile").fill("Lyon");
         page.locator("input[name='licenseType'][value='B']").check();
         page.locator("button[type='submit']").click();
 
@@ -91,7 +93,7 @@ public class PaymentTest extends PlaywrightBaseTest {
         page.locator("#userEmail").fill(email);
         page.selectOption("#status", "PENDING");
         page.selectOption("#type", "CARD");
-        page.locator("#amount").fill("40.00");
+        page.locator("#amountCents").fill("4000");
         page.locator("input[name='membershipIds']").fill(membershipId);
         page.locator("#paymentForm button[type='submit']").click();
 

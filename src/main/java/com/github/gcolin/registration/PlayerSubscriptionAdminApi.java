@@ -7,13 +7,9 @@ import com.github.gcolin.club.ClubSeasonFilter;
 import com.github.gcolin.club.SeasonScope;
 import com.github.gcolin.player.CustomPlayer;
 import com.github.gcolin.auth.RoleCode;
-import com.github.gcolin.registration.PlayerPendingSubscription;
 import com.github.gcolin.registration.PlayerSubscription;
 import com.github.gcolin.player.IPlayer;
-import com.github.gcolin.platform.Caches;
-import com.github.gcolin.player.Find;
 import com.github.gcolin.player.CustomPlayerDao;
-import com.github.gcolin.registration.PlayerPendingSubscriptionDao;
 import com.github.gcolin.registration.PlayerSubscriptionDao;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DefaultValue;
@@ -58,25 +54,14 @@ public class PlayerSubscriptionAdminApi {
             @FormParam("subscriptionId") Integer subscriptionId,
             @FormParam("all") @DefaultValue("false") boolean all,
             @FormParam("deleteOrphans") @DefaultValue("false") boolean deleteOrphans,
-            @FormParam("deletePendingId") Integer deletePendingId,
             @FormParam("seasonId") Integer seasonId) {
         int replaced = 0;
         int failed = 0;
         int deleted = 0;
         int deleteFailed = 0;
-        boolean pendingRemoved = false;
         SeasonScope scope = RequestContext.require().clubSeasonFilter().resolve(seasonId);
 
-        if (deletePendingId != null) {
-            PlayerPendingSubscription pending = RequestContext.require().playerPendingSubscriptionDao().find(deletePendingId);
-            if (pending != null) {
-                RequestContext.require().playerPendingSubscriptionDao().remove(pending);
-                pendingRemoved = true;
-                deleted = 1;
-            } else {
-                deleteFailed = 1;
-            }
-        } else if (deleteOrphans) {
+        if (deleteOrphans) {
             for (CustomPlayer customPlayer : RequestContext.require().customPlayerDao().findWithoutSubscription()) {
                 try {
                     RequestContext.require().customPlayerDao().remove(customPlayer);
@@ -108,7 +93,7 @@ public class PlayerSubscriptionAdminApi {
             }
         }
 
-        if (replaced > 0 || pendingRemoved) {
+        if (replaced > 0) {
             AppContext.get().caches().getEvent().invalidateAll();
             AppContext.get().caches().getAllEvents().invalidateAll();
             AppContext.get().caches().getDebtCache().invalidateAll();
@@ -130,7 +115,6 @@ public class PlayerSubscriptionAdminApi {
     private MustacheHtml page(Integer replaced, Integer failed, Integer deleted, Integer deleteFailed, Integer seasonId) {
         SeasonScope scope = RequestContext.require().clubSeasonFilter().resolve(seasonId);
         List<Map<String, Object>> rows = new ArrayList<>();
-        List<Map<String, Object>> pendingRows = new ArrayList<>();
         int replaceableCount = 0;
 
         for (PlayerSubscription subscription : RequestContext.require().playerSubscriptionDao().findLinkedToCustomPlayers(scope)) {
@@ -158,25 +142,10 @@ public class PlayerSubscriptionAdminApi {
             rows.add(row);
         }
 
-        for (PlayerPendingSubscription pendingSubscription : RequestContext.require().playerPendingSubscriptionDao().findAllWithEvent(scope)) {
-            IPlayer player = resolvePlayer(pendingSubscription.getNrFfe());
-            Map<String, Object> row = new HashMap<>();
-            row.put("id", pendingSubscription.getId());
-            row.put("licence", pendingSubscription.getNrFfe());
-            row.put("lastname", player == null ? null : player.getName());
-            row.put("firstname", player == null ? null : player.getFirstname());
-            row.put("creationUser", pendingSubscription.getCreationUser());
-            row.put("eventId", pendingSubscription.getEvent().getId());
-            row.put("eventName", pendingSubscription.getEvent().getName());
-            pendingRows.add(row);
-        }
-
         Map<String, Object> model = new HashMap<>();
         List<CustomPlayer> orphanCustomPlayers = RequestContext.require().customPlayerDao().findWithoutSubscription();
         model.put("rows", rows);
         model.put("rowCount", rows.size());
-        model.put("pendingRows", pendingRows);
-        model.put("pendingRowCount", pendingRows.size());
         model.put("replaceableCount", replaceableCount);
         model.put("orphanCount", orphanCustomPlayers.size());
         model.put("orphanCustomPlayers", orphanCustomPlayers);
@@ -186,14 +155,6 @@ public class PlayerSubscriptionAdminApi {
         model.put("deleteFailed", deleteFailed);
         RequestContext.require().clubSeasonFilter().addToModel(model, seasonId);
         return new MustacheHtml(model, "registration/playersubscriptionAdmin.mustache");
-    }
-
-    private IPlayer resolvePlayer(String nrFfe) {
-        String trimmedNrFfe = trim(nrFfe);
-        if (trimmedNrFfe == null) {
-            return null;
-        }
-        return RequestContext.require().find().player(trimmedNrFfe, null);
     }
 
     private ReplacementCandidate buildCandidate(PlayerSubscription subscription) {

@@ -4,8 +4,7 @@
 <html>
 
 <body class="d-flex flex-column min-vh-100 bg-chess-overlay">
-{{> platform/menubar}}
-    <main class="container flex-fill mt-3">
+{{> platform/adminShellStart}}
     <div class="bg-body p-3 rounded mb-3">
     <div class="row justify-content-center mt-3">
         <form id="editForm" method="post" action="{{contextPath}}/event/{{sub.event.id}}/register/{{sub.id}}/option{{^isNew}}/{{option.id}}{{/isNew}}">
@@ -88,7 +87,6 @@
 </script>
 {{/isNew}}
     </div></div>
-    </main>
-{{> platform/footer}}
+    {{> platform/adminShellEnd}}
 </body>
 </html>

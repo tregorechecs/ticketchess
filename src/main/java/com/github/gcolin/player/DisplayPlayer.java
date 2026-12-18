@@ -30,6 +30,9 @@ public class DisplayPlayer implements IPlayer {
     private String fideTitre;
     private String club;
     private String fide;
+    private Integer schoolId;
+    private String schoolName;
+    private String schoolUai;
     private boolean editable;
     private int id;
     private Integer pendingQueueAhead;
@@ -78,6 +81,30 @@ public class DisplayPlayer implements IPlayer {
         this.club = club;
     }
 
+    public Integer getSchoolId() {
+        return schoolId;
+    }
+
+    public void setSchoolId(Integer schoolId) {
+        this.schoolId = schoolId;
+    }
+
+    public String getSchoolName() {
+        return schoolName;
+    }
+
+    public void setSchoolName(String schoolName) {
+        this.schoolName = schoolName;
+    }
+
+    public String getSchoolUai() {
+        return schoolUai;
+    }
+
+    public void setSchoolUai(String schoolUai) {
+        this.schoolUai = schoolUai;
+    }
+
     public PlayerSubscriptionStatus getStatus() {
         return status;
     }
@@ -119,7 +146,7 @@ public class DisplayPlayer implements IPlayer {
     }
 
     public void setRating(IPlayer p, EventType eventType) {
-        if (eventType == EventType.RAPID) {
+        if (eventType == EventType.RAPID || eventType == EventType.SCOLAIRE) {
             this.rating = p.getRapidRating();
         } else if (eventType == EventType.BLITZ) {
             this.rating = p.getBlitzRating();

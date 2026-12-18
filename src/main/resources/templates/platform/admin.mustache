@@ -1,8 +1,7 @@
 {{> platform/head}}
 <html>
   <body class="d-flex flex-column min-vh-100 bg-chess-overlay">
-    {{> platform/menubar}}
-    <main class="container flex-fill mt-3">
+    {{> platform/adminShellStart}}
       <nav aria-label="breadcrumb" class="admin-breadcrumb mb-3">
         <ol class="breadcrumb bg-body rounded px-3 py-2 mb-0">
           <li class="breadcrumb-item"><a href="{{contextPath}}/">{{#i18n}}breadcrumb.home{{/i18n}}</a></li>
@@ -51,6 +50,19 @@
                 </div>
               </a>
             </div>
+            <div class="col-12 col-md-6 col-xl-4">
+              <a class="card h-100 text-decoration-none" href="{{contextPath}}/school-admin">
+                <div class="card-body">
+                  <div class="d-flex align-items-start gap-3">
+                    <i class="bi bi-mortarboard fs-3 text-primary"></i>
+                    <div>
+                      <h3 class="h5 mb-1">{{#i18n}}school.admin.title{{/i18n}}</h3>
+                      <p class="text-body-secondary mb-0">{{#i18n}}admin.tile.schoolsDesc{{/i18n}}</p>
+                    </div>
+                  </div>
+                </div>
+              </a>
+            </div>
           {{/user.canManageEvents}}{{/featureEvents}}
           {{#featurePayments}}{{#user.canManagePayments}}
             <div class="col-12 col-md-6 col-xl-4">
@@ -82,21 +94,6 @@
               </a>
             </div>
           {{/user.canManageEvents}}{{/featureEvents}}
-          {{#userCanViewStatistics}}
-            <div class="col-12 col-md-6 col-xl-4">
-              <a class="card h-100 text-decoration-none" href="{{contextPath}}/statistics">
-                <div class="card-body">
-                  <div class="d-flex align-items-start gap-3">
-                    <i class="bi bi-bar-chart fs-3 text-primary"></i>
-                    <div>
-                      <h3 class="h5 mb-1">{{#i18n}}menu.statistics{{/i18n}}</h3>
-                      <p class="text-body-secondary mb-0">{{#i18n}}admin.tile.statisticsDesc{{/i18n}}</p>
-                    </div>
-                  </div>
-                </div>
-              </a>
-            </div>
-          {{/userCanViewStatistics}}
         </div>
         </div>
     {{/adminSectionEvent}}
@@ -105,7 +102,7 @@
       <div class="admin-table-panel mb-4">
   <h2 class="h5 mb-2">{{#i18n}}admin.section.users{{/i18n}}</h2>
         <div class="row g-3">
-          {{#user.canManageEvents}}
+          {{#featureCustomPlayer}}{{#user.canManageEvents}}
             <div class="col-12 col-md-6 col-xl-4">
               <a class="card h-100 text-decoration-none" href="{{contextPath}}/customplayer">
                 <div class="card-body">
@@ -119,8 +116,9 @@
                 </div>
               </a>
             </div>
-          {{/user.canManageEvents}}
+          {{/user.canManageEvents}}{{/featureCustomPlayer}}
           {{#user.admin}}
+            {{#featurePlayerIndex}}
             <div class="col-12 col-md-6 col-xl-4">
               <a class="card h-100 text-decoration-none" href="{{contextPath}}/database/manual-players">
                 <div class="card-body">
@@ -147,6 +145,7 @@
                 </div>
               </a>
             </div>
+            {{/featurePlayerIndex}}
             <div class="col-12 col-md-6 col-xl-4">
               <a class="card h-100 text-decoration-none" href="{{contextPath}}/logged-users">
                 <div class="card-body">
@@ -315,6 +314,7 @@
               </div>
             </a>
           </div>
+          {{#featureEmail}}
           <div class="col-12 col-md-6 col-xl-4">
             <a class="card h-100 text-decoration-none" href="{{contextPath}}/admin/mail">
               <div class="card-body">
@@ -328,6 +328,7 @@
               </div>
             </a>
           </div>
+          {{/featureEmail}}
           <div class="col-12 col-md-6 col-xl-4">
             <a class="card h-100 text-decoration-none" href="{{contextPath}}/admin/seasons">
               <div class="card-body">
@@ -345,8 +346,7 @@
         </div>
     {{/user.admin}}
   
-    </main>
-    {{> platform/footer}}
+    {{> platform/adminShellEnd}}
 
   </body>
 </html>

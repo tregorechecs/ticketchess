@@ -64,9 +64,7 @@ class PlayerSubscriptionAdminApiTest extends ApiTestBase {
             assertEquals("registration/playersubscriptionAdmin.mustache", html.getTemplate());
             Map<String, Object> model = html.getModel();
             assertTrue(((List<?>) model.get("rows")).isEmpty());
-            assertTrue(((List<?>) model.get("pendingRows")).isEmpty());
             assertEquals(0, model.get("rowCount"));
-            assertEquals(0, model.get("pendingRowCount"));
         }
     }
 
@@ -131,46 +129,11 @@ class PlayerSubscriptionAdminApiTest extends ApiTestBase {
                             URI.create(
                                     "http://localhost:8080/playersubscription-admin/result?replaced=0&failed=0&deleted=2&deleteFailed=0")));
 
-            Response response = api.replace(null, false, true, null, null);
+            Response response = api.replace(null, false, true, null);
 
             assertEquals(303, response.getStatus());
             verify(customDao).remove(orphan1);
             verify(customDao).remove(orphan2);
-        }
-    }
-
-    @Test
-    void deletePendingSubscriptionShouldRemoveAndRedirect() throws Exception {
-        PlayerSubscriptionAdminApi api = new PlayerSubscriptionAdminApi();
-        PlayerSubscriptionDao subDao = mock(PlayerSubscriptionDao.class);
-        PlayerPendingSubscriptionDao pendingDao = mock(PlayerPendingSubscriptionDao.class);
-        CustomPlayerDao customDao = mock(CustomPlayerDao.class);
-
-        PlayerPendingSubscription pending = new PlayerPendingSubscription();
-        pending.setId(7);
-
-        when(pendingDao.find(7)).thenReturn(pending);
-        when(subDao.findLinkedToCustomPlayers(any(SeasonScope.class))).thenReturn(List.of());
-        when(pendingDao.findAllWithEvent(any(SeasonScope.class))).thenReturn(List.of());
-        when(customDao.findWithoutSubscription()).thenReturn(List.of());
-
-        try (TestContext tc = TestContext.open(app -> {
-            app.setCaches(new Caches());
-        }, ctx -> {
-            ctx.setPlayerSubscriptionDao(subDao);
-            ctx.setPlayerPendingSubscriptionDao(pendingDao);
-            ctx.setCustomPlayerDao(customDao);
-            ctx.setFind(mock(Find.class));
-            ctx.setClubSeasonFilter(mockClubSeasonFilter());
-        })) {
-            RequestContext.require().setUriInfo(mockUriInfo(
-                            URI.create(
-                                    "http://localhost:8080/playersubscription-admin/result?replaced=0&failed=0&deleted=1&deleteFailed=0")));
-
-            Response response = api.replace(null, false, false, 7, null);
-
-            assertEquals(303, response.getStatus());
-            verify(pendingDao).remove(pending);
         }
     }
 
@@ -215,7 +178,7 @@ class PlayerSubscriptionAdminApiTest extends ApiTestBase {
         })) {
             RequestContext.require().setUriInfo(mockUriInfo(URI.create("http://localhost:8080/playersubscription-admin/result?replaced=1&failed=0")));
 
-            Response response = api.replace(10, false, false, null, null);
+            Response response = api.replace(10, false, false, null);
 
             assertEquals(303, response.getStatus());
             verify(subDao).merge(sub);
@@ -263,64 +226,10 @@ class PlayerSubscriptionAdminApiTest extends ApiTestBase {
         })) {
             RequestContext.require().setUriInfo(mockUriInfo(URI.create("http://localhost:8080/playersubscription-admin/result?replaced=1&failed=1")));
 
-            Response response = api.replace(null, true, false, null, null);
+            Response response = api.replace(null, true, false, null);
 
             assertEquals(303, response.getStatus());
         }
     }
-
-    @Test
-    void pageShouldExposePendingQueuePlayers() throws Exception {
-        PlayerSubscriptionAdminApi api = new PlayerSubscriptionAdminApi();
-        PlayerSubscriptionDao subDao = mock(PlayerSubscriptionDao.class);
-        PlayerPendingSubscriptionDao pendingDao = mock(PlayerPendingSubscriptionDao.class);
-        CustomPlayerDao customDao = mock(CustomPlayerDao.class);
-        Find find = mock(Find.class);
-
-        Event event = new Event();
-        event.setId(42);
-        event.setName("Open de Paris");
-
-        PlayerPendingSubscription pending = new PlayerPendingSubscription();
-        pending.setId(99);
-        pending.setNrFfe("LIC999");
-        pending.setCreationUser("admin@test.com");
-        pending.setEvent(event);
-
-        Player player = new Player();
-        player.setName("Dupont");
-        player.setFirstname("Alice");
-
-        when(subDao.findLinkedToCustomPlayers(any(SeasonScope.class))).thenReturn(List.of());
-        when(pendingDao.findAllWithEvent(any(SeasonScope.class))).thenReturn(List.of(pending));
-        when(customDao.findWithoutSubscription()).thenReturn(List.of());
-        when(find.player("LIC999", null)).thenReturn(player);
-
-        try (TestContext tc = TestContext.open(app -> {
-            app.setCaches(new Caches());
-        }, ctx -> {
-            ctx.setPlayerSubscriptionDao(subDao);
-            ctx.setPlayerPendingSubscriptionDao(pendingDao);
-            ctx.setCustomPlayerDao(customDao);
-            ctx.setFind(find);
-            ctx.setClubSeasonFilter(mockClubSeasonFilter());
-        })) {
-
-            MustacheHtml html = api.page(null);
-
-            Map<String, Object> model = html.getModel();
-            assertEquals(1, model.get("pendingRowCount"));
-            Map<?, ?> row = (Map<?, ?>) ((List<?>) model.get("pendingRows")).get(0);
-            assertEquals(99, row.get("id"));
-            assertEquals("LIC999", row.get("licence"));
-            assertEquals("Dupont", row.get("lastname"));
-            assertEquals("Alice", row.get("firstname"));
-            assertEquals("admin@test.com", row.get("creationUser"));
-            assertEquals(42, row.get("eventId"));
-            assertEquals("Open de Paris", row.get("eventName"));
-        }
-    }
-
-
 
 }

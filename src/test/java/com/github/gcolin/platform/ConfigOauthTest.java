@@ -70,6 +70,32 @@ class ConfigOauthTest {
     }
 
     @Test
+    void oauthAuthorizationUrlEndingWithAuthorizeDerivesLogout() {
+        Config config = new Config();
+        config.getProperties().setProperty("oauth.clientId", "cid");
+        config.getProperties()
+                .setProperty("oauth.authorizationUrl", "https://oauth2.example.org/oauth/authorize");
+        config.getProperties().setProperty("oauth.tokenUrl", "https://oauth2.example.org/oauth/token");
+        config.getProperties().setProperty("baseurl", "http://localhost:8080");
+        config.applyRuntime();
+
+        assertEquals("https://oauth2.example.org/oauth/logout", config.getOauthLogoutUrl());
+    }
+
+    @Test
+    void googleAuthorizationUrlDoesNotDeriveLogout() {
+        Config config = new Config();
+        config.getProperties().setProperty("oauth.clientId", "cid");
+        config.getProperties()
+                .setProperty("oauth.authorizationUrl", "https://accounts.google.com/o/oauth2/v2/auth");
+        config.getProperties().setProperty("oauth.tokenUrl", "https://oauth2.googleapis.com/token");
+        config.getProperties().setProperty("baseurl", "http://localhost:8080");
+        config.applyRuntime();
+
+        assertNull(config.getOauthLogoutUrl());
+    }
+
+    @Test
     void invoicePropertyShouldFallBackToOrg() {
         Config config = new Config();
         config.getProperties().setProperty("org.name", "Test Club");

@@ -125,8 +125,10 @@ class PluginRegistryTest {
     void adminTilesFollowEnabledPlugins() {
         assertTrue(registry.adminTiles(Set.of()).isEmpty());
         List<AdminTile> tiles = registry.adminTiles(Set.of(PluginIds.EVENTS));
-        assertEquals(1, tiles.size());
-        assertEquals(PluginIds.EVENTS, tiles.get(0).requiredPluginId());
+        assertEquals(2, tiles.size());
+        assertTrue(tiles.stream().allMatch(tile -> PluginIds.EVENTS.equals(tile.requiredPluginId())));
+        assertTrue(tiles.stream().anyMatch(tile -> "events".equals(tile.id())));
+        assertTrue(tiles.stream().anyMatch(tile -> "schools".equals(tile.id())));
     }
 
     @Test

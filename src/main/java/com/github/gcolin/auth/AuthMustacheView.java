@@ -1,5 +1,7 @@
 package com.github.gcolin.auth;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -14,6 +16,29 @@ public final class AuthMustacheView {
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private AuthMustacheView() {}
+
+    public static void enrichAuthSim(Map<String, Object> model, List<AuthSimUsers.SimUser> users, String state) {
+        List<AuthSimUsers.SimUser> safe = users != null ? users : List.of();
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (AuthSimUsers.SimUser user : safe) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("email", user.email());
+            row.put("name", user.name());
+            row.put("emailEncoded", URLEncoder.encode(user.email(), StandardCharsets.UTF_8));
+            row.put("nameEncoded", URLEncoder.encode(user.name(), StandardCharsets.UTF_8));
+            row.put("roleLabel", i18n("role." + user.role()));
+            rows.add(row);
+        }
+        model.put("safeUsers", rows);
+        model.put("hasUsers", !rows.isEmpty());
+        // Use authSimState — MustacheMessageBodyWriter overwrites model key "state" with StateService.
+        if (state != null && !state.isBlank()) {
+            model.put("hasAuthSimState", true);
+            model.put("authSimState", state);
+        } else {
+            model.put("hasAuthSimState", false);
+        }
+    }
 
     public static void enrichLoggedUsers(Map<String, Object> model, List<Map<String, Object>> sessions) {
         List<Map<String, Object>> rows = sessions != null ? sessions : List.of();

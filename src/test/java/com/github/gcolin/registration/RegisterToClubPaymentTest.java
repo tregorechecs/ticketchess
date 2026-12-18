@@ -33,6 +33,9 @@ public class RegisterToClubPaymentTest extends PlaywrightBaseTest {
         page.locator("#birthdate").fill("2000-10-10");
         page.locator("#manualForm button[type='submit']").click();
 
+        assertEquals(BASE_URL + "/club-register/membership-options", getBaseUrl(page.url()));
+        page.locator("#phone").fill("0612345678");
+        page.locator("#communeDuDomicile").fill("Lyon");
         page.locator("input[name='licenseType'][value='B']").check();
         page.locator("button[type='submit']").click();
 

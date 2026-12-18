@@ -19,6 +19,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriBuilder;
 import jakarta.ws.rs.core.UriInfo;
 import java.io.IOException;
 import java.io.InputStream;
@@ -88,34 +89,53 @@ public class AdminApi {
 
     @GET
     public Response page(@QueryParam("success") @DefaultValue("") String success) {
-        if (!RequestContext.require().loggedUser().canSeeAdminMenu()) {
+        LoggedUser user = RequestContext.require().loggedUser();
+        if (!user.canSeeAdminMenu()) {
             return Response.status(Response.Status.FORBIDDEN).build();
+        }
+        // Dashboard is the main admin landing for event/payment managers.
+        if (user.canManageEvents() || user.canManagePayments()) {
+            UriBuilder uriBuilder =
+                    RequestContext.require().uriInfo().getBaseUriBuilder().path("dashboard");
+            if (success != null && !success.isBlank()) {
+                uriBuilder.queryParam("success", success);
+            }
+            URI redirect = Redirects.toSameOriginRelative(uriBuilder.build());
+            return Response.seeOther(redirect).build();
+        }
+        // Trainers land on membership option files instead of the admin tile grid.
+        if (user.canManageMemberships()) {
+            URI redirect = Redirects.toSameOriginRelative(
+                    RequestContext.require().uriInfo().getBaseUriBuilder().path("membership-option-files").build());
+            return Response.seeOther(redirect).build();
         }
         Page page = AppContext.get().config().pageForRequest();
         boolean eventsOn = page.isEventsEnabled();
         boolean membershipsOn = page.isMembershipsEnabled();
         boolean paymentsOn = page.isPaymentsEnabled();
+        boolean playerIndexOn = page.isPlayerIndexEnabled();
+        boolean customPlayerOn = page.isCustomPlayerEnabled();
+        boolean emailOn = page.isEmailEnabled();
         Map<String, Object> model = new HashMap<>();
         model.put("success", success);
         model.put(
                 "adminSectionEvent",
                 (eventsOn || paymentsOn)
-                        && (RequestContext.require().loggedUser().canManageEvents() || RequestContext.require().loggedUser().isAdmin() || RequestContext.require().loggedUser().canManagePayments()));
-        model.put("adminSectionMembership", membershipsOn && RequestContext.require().loggedUser().canManageMemberships());
-        model.put("adminSectionUsers", RequestContext.require().loggedUser().canManageEvents() || RequestContext.require().loggedUser().isAdmin());
-        model.put(
-                "userCanViewStatistics",
-                (eventsOn || paymentsOn) && (RequestContext.require().loggedUser().canManagePayments() || RequestContext.require().loggedUser().canManageEvents()));
+                        && (user.canManageEvents() || user.isAdmin() || user.canManagePayments()));
+        model.put("adminSectionMembership", membershipsOn && user.canManageMemberships());
+        model.put("adminSectionUsers", user.isAdmin() || (customPlayerOn && user.canManageEvents()));
         model.put("featureEvents", eventsOn);
         model.put("featureMemberships", membershipsOn);
         model.put("featurePayments", paymentsOn);
+        model.put("featurePlayerIndex", playerIndexOn);
+        model.put("featureCustomPlayer", customPlayerOn);
+        model.put("featureEmail", emailOn);
         Organisation currentOrg = OrgScope.currentOrg();
         if (currentOrg != null && currentOrg.getId() != null) {
             model.put("currentOrgId", currentOrg.getId());
             model.put("currentOrgName", currentOrg.getName());
         }
-        return Response.ok(new MustacheHtml(model, "platform/admin.mustache"))
-                .build();
+        return Response.ok(new MustacheHtml(model, "platform/admin.mustache")).build();
     }
 
     @GET

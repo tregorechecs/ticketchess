@@ -132,23 +132,25 @@ public class PlayerPendingSubscriptionDao extends AbstractDao<PlayerPendingSubsc
         if (pending.getId() == null) {
             touchCreated(pending);
             int id = Db.insertReturningInt(
-                    "INSERT INTO player_pending_subscription (created_at, updated_at, nr_ffe, creation_user, event_id)"
-                            + " VALUES (?, ?, ?, ?, ?)",
+                    "INSERT INTO player_pending_subscription (created_at, updated_at, nr_ffe, creation_user, event_id,"
+                            + " school_id) VALUES (?, ?, ?, ?, ?, ?)",
                     pending.getCreatedAt(),
                     pending.getUpdatedAt(),
                     pending.getNrFfe(),
                     pending.getCreationUser(),
-                    Db.fkId(pending.getEvent()));
+                    Db.fkId(pending.getEvent()),
+                    pending.getSchoolId());
             pending.setId(id);
         } else {
             touchUpdated(pending);
             Db.update(
                     "UPDATE player_pending_subscription SET updated_at = ?, nr_ffe = ?, creation_user = ?,"
-                            + " event_id = ? WHERE id = ?",
+                            + " event_id = ?, school_id = ? WHERE id = ?",
                     pending.getUpdatedAt(),
                     pending.getNrFfe(),
                     pending.getCreationUser(),
                     Db.fkId(pending.getEvent()),
+                    pending.getSchoolId(),
                     pending.getId());
         }
     }

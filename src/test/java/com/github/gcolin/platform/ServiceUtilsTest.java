@@ -1,6 +1,7 @@
 package com.github.gcolin.platform;
 
 import com.github.gcolin.event.Event;
+import com.github.gcolin.event.EventType;
 import com.github.gcolin.player.IPlayer;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,19 @@ public class ServiceUtilsTest {
         Mockito.when(player.getFideTitre()).thenReturn("g");
         Mockito.when(player.isYoung()).thenReturn(false);
         Mockito.when(event.getPriceCents()).thenReturn(4200L);
+
+        Assertions.assertEquals(0L, ServiceUtils.calculatePrice(player, event));
+    }
+
+    @Test
+    public void testCalculatePriceScolaireIsAlwaysFree() {
+        IPlayer player = Mockito.mock(IPlayer.class);
+        Event event = Mockito.mock(Event.class);
+
+        Mockito.when(player.getFideTitre()).thenReturn(null);
+        Mockito.when(player.isYoung()).thenReturn(false);
+        Mockito.when(event.getEventType()).thenReturn(EventType.SCOLAIRE);
+        Mockito.when(event.getPriceCents()).thenReturn(1500L);
 
         Assertions.assertEquals(0L, ServiceUtils.calculatePrice(player, event));
     }

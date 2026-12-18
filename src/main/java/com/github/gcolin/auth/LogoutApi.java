@@ -1,19 +1,15 @@
 package com.github.gcolin.auth;
 
-import com.github.gcolin.platform.Config;
 import com.github.gcolin.platform.RequestContext;
 import com.github.gcolin.platform.AppContext;
 import io.jsonwebtoken.Claims;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.NewCookie;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.core.UriInfo;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.Date;
 
 @Path("logout")
 public class LogoutApi {
@@ -34,22 +30,19 @@ public class LogoutApi {
 
         String logoutUrl = AppContext.get().config().getOauthLogoutUrl();
         if (logoutUrl != null && !logoutUrl.isBlank()) {
+            StringBuilder target = new StringBuilder(logoutUrl);
+            target.append("?post_logout_redirect_uri=")
+                    .append(URLEncoder.encode(
+                            AppContext.get().config().getPublicBaseUrl(), StandardCharsets.UTF_8));
             Claims claims = RequestContext.require().loggedUser().getClaims();
             if (claims != null) {
-                Date nowPlus5Min = new Date(new Date().getTime() + 5 * 60 * 1000);
-                if (claims.getIssuedAt().before(nowPlus5Min)) {
-                    String id = claims.getId();
-                    if (id != null) {
-                        return Response.seeOther(URI.create(logoutUrl
-                                        + "?id_token_hint="
-                                        + id
-                                        + "&post_logout_redirect_uri="
-                                        + URLEncoder.encode(AppContext.get().config().getPublicBaseUrl(), StandardCharsets.UTF_8)))
-                                .cookie(cookie)
-                                .build();
-                    }
+                String idToken = claims.getId();
+                if (idToken != null && !idToken.isBlank()) {
+                    target.append("&id_token_hint=")
+                            .append(URLEncoder.encode(idToken, StandardCharsets.UTF_8));
                 }
             }
+            return Response.seeOther(URI.create(target.toString())).cookie(cookie).build();
         }
         return Response.seeOther(RequestContext.require().uriInfo().getBaseUri()).cookie(cookie).build();
     }

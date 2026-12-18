@@ -330,7 +330,7 @@ public class EventDeskService {
             } else {
                 player.setPriceCents(ServiceUtils.calculatePrice(p, event));
             }
-            if (event.getEventType() == EventType.RAPID) {
+            if (event.getEventType() == EventType.RAPID || event.getEventType() == EventType.SCOLAIRE) {
                 player.setRating(p.getRapidRating());
             } else if (event.getEventType() == EventType.BLITZ) {
                 player.setRating(p.getBlitzRating());

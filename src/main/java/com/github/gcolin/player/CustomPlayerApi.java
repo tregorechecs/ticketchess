@@ -14,6 +14,7 @@ import com.github.gcolin.player.Find;
 import com.github.gcolin.auth.LoggedUser;
 import com.github.gcolin.registration.RegisterService;
 import com.github.gcolin.player.CustomPlayerDao;
+import com.github.gcolin.event.Event;
 import com.github.gcolin.event.EventDao;
 import jakarta.servlet.ServletException;
 import jakarta.ws.rs.Consumes;
@@ -70,6 +71,7 @@ public class CustomPlayerApi {
         model.put("prevPage", Math.max(1, page - 1));
         model.put("nextPage", Math.min(totalPages, page + 1));
         model.put("startIndex", start);
+        PlayerMustacheEnricher.enrichCustomPlayersList(model);
         return new MustacheHtml(model, "player/players.mustache");
     }
 
@@ -124,15 +126,19 @@ public class CustomPlayerApi {
             @FormParam("birthdate") String birthdate,
             @FormParam("firstname") String firstname,
             @FormParam("gender") String gender,
-            @FormParam("elo") String elo) {
+            @FormParam("elo") String elo,
+            @FormParam("schoolId") Integer schoolId) {
 
         if (id == null && eventId != null) {
             String trimmedLicence = trim(licence);
             if (trimmedLicence != null) {
                 var existingPlayer = RequestContext.require().find().player(trimmedLicence, null);
                 if (existingPlayer != null && !existingPlayer.isEditable()) {
+                    Event event = RequestContext.require().eventDao().find(eventId);
+                    Integer validatedSchoolId =
+                            com.github.gcolin.school.SchoolRegistrationSupport.requireValidSchoolId(event, schoolId);
                     PlayerSubscription sub = RequestContext.require().registerService().registerPlayerToEvent(
-                            RequestContext.require().eventDao().find(eventId), existingPlayer, RequestContext.require().loggedUser().getEmail());
+                            event, existingPlayer, RequestContext.require().loggedUser().getEmail(), validatedSchoolId);
                     return redirectAfterRegister(eventId, sub);
                 }
             }
@@ -163,8 +169,12 @@ public class CustomPlayerApi {
         }
 
         if (eventId != null) {
+            Event event = RequestContext.require().eventDao().find(eventId);
+            Integer validatedSchoolId =
+                    com.github.gcolin.school.SchoolRegistrationSupport.requireValidSchoolId(event, schoolId);
             PlayerSubscription sub =
-                    RequestContext.require().registerService().registerPlayerToEvent(RequestContext.require().eventDao().find(eventId), player, RequestContext.require().loggedUser().getEmail());
+                    RequestContext.require().registerService().registerPlayerToEvent(
+                            event, player, RequestContext.require().loggedUser().getEmail(), validatedSchoolId);
             return redirectAfterRegister(eventId, sub);
         }
 

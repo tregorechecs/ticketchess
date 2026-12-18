@@ -80,14 +80,16 @@
                     <i class="bi bi-award me-2"></i> {{#i18n}}player.category{{/i18n}} <span class="js-sort-icon" aria-hidden="true"></span>
                   </a>
                 </th>
-                <th scope="col">
+                <th scope="col"{{#eventIsScolaire}} class="d-none d-md-table-cell"{{/eventIsScolaire}}>
                     <a id="sort-by-rating" class="js-sort-link" href="javascript:void(0)" data-sort-key="rating">
                     <i class="bi bi-bar-chart me-2"></i> {{#i18n}}player.rating{{/i18n}} <span class="js-sort-icon" aria-hidden="true"></span>
                   </a>
                 </th>
-                <th class="d-none d-md-table-cell">
+                <th{{^eventIsScolaire}} class="d-none d-md-table-cell"{{/eventIsScolaire}}>
                   <a id="sort-by-club" class="js-sort-link" href="javascript:void(0)" data-sort-key="club">
-                    <i class="bi bi-shield me-2"></i> {{#i18n}}player.club{{/i18n}} <span class="js-sort-icon" aria-hidden="true"></span>
+                    <i class="bi {{#eventIsScolaire}}bi-building{{/eventIsScolaire}}{{^eventIsScolaire}}bi-shield{{/eventIsScolaire}} me-2"></i>
+                    {{#eventIsScolaire}}{{#i18n}}school.label{{/i18n}}{{/eventIsScolaire}}{{^eventIsScolaire}}{{#i18n}}player.club{{/i18n}}{{/eventIsScolaire}}
+                    <span class="js-sort-icon" aria-hidden="true"></span>
                   </a>
                 </th>
                 {{#user.canManageEvents}}
@@ -106,8 +108,8 @@
                 <td class="js-name" data-sort="{{fullName}}">{{name}} {{firstname}}
                 {{#fideTitre}}<span class="badge bg-success">{{#i18n}}{{fideTitreMessageKey}}{{/i18n}}</span>{{/fideTitre}}</td>
                 <td class="js-category d-none d-md-table-cell" data-sort="{{categoryOrEmpty}}">{{category}}</td>
-                <td class="js-rating" data-rating="{{ratingSortValue}}">{{ratingOrEmpty}}</td>
-                <td class="js-club d-none d-md-table-cell" data-sort="{{clubOrEmpty}}">{{clubOrEmpty}}</td>
+                <td class="js-rating{{#eventIsScolaire}} d-none d-md-table-cell{{/eventIsScolaire}}" data-rating="{{ratingSortValue}}">{{ratingOrEmpty}}</td>
+                <td class="js-club{{^eventIsScolaire}} d-none d-md-table-cell{{/eventIsScolaire}}" data-sort="{{clubOrEmpty}}">{{clubOrEmpty}}</td>
                  {{#user.canManageEvents}}
                 {{#eventNotFree}}
                 <td class="js-status d-none d-md-table-cell">

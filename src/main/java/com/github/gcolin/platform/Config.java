@@ -361,10 +361,17 @@ public class Config {
         if (explicit != null) {
             return explicit;
         }
-        // Only Keycloak/OIDC ".../protocol/openid-connect/auth" (not Google ".../v2/auth").
         String auth = getOauthAuthorizationUrl();
-        if (auth != null && auth.contains("/protocol/openid-connect/auth")) {
+        if (auth == null) {
+            return null;
+        }
+        // Keycloak/OIDC ".../protocol/openid-connect/auth" (not Google ".../v2/auth").
+        if (auth.contains("/protocol/openid-connect/auth")) {
             return replaceAuthSuffix(auth, "/logout");
+        }
+        // go-sso ".../oauth/authorize", Microsoft ".../oauth2/v2.0/authorize", …
+        if (auth.endsWith("/authorize")) {
+            return auth.substring(0, auth.length() - "/authorize".length()) + "/logout";
         }
         return null;
     }
@@ -627,6 +634,9 @@ public class Config {
         view.setMembershipsEnabled(memberships);
         view.setEventsEnabled(events);
         view.setPaymentsEnabled(payments);
+        view.setPlayerIndexEnabled(plugins.contains(PluginIds.PLAYER_INDEX));
+        view.setCustomPlayerEnabled(plugins.contains(PluginIds.CUSTOM_PLAYER));
+        view.setEmailEnabled(plugins.contains(PluginIds.EMAIL));
         view.setClubRegisterEnabled(memberships);
         Organisation org = OrgScope.currentOrg();
         if (org != null && blankToNull(org.getName()) != null) {

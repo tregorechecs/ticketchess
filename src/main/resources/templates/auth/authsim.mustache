@@ -1,0 +1,37 @@
+{{> platform/head}}
+<html>
+  <body class="d-flex flex-column min-vh-100 bg-chess-overlay">
+    {{> platform/menubar}}
+    <main class="container flex-fill mt-3">
+      <div class="modal fade show d-block" id="authSimModal" tabindex="-1" aria-labelledby="authSimModalLabel"
+           aria-modal="true" role="dialog" data-bs-backdrop="static" data-bs-keyboard="false">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h1 class="modal-title fs-5" id="authSimModalLabel">{{#i18n}}heading.authSim{{/i18n}}</h1>
+            </div>
+            <div class="modal-body">
+              <p class="text-body-secondary">{{#i18n}}help.authSimDesc{{/i18n}}</p>
+              {{#hasUsers}}
+              <div class="list-group list-group-flush">
+                {{#safeUsers}}
+                <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+                   href="{{contextPath}}/auth-sim/as?email={{emailEncoded}}{{#hasAuthSimState}}&amp;state={{authSimState}}{{/hasAuthSimState}}">
+                  <span>
+                    <strong>{{name}}</strong>
+                    <span class="text-body-secondary d-block small">{{email}}</span>
+                  </span>
+                  <span class="badge text-bg-secondary">{{roleLabel}}</span>
+                </a>
+                {{/safeUsers}}
+              </div>
+              {{/hasUsers}}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-backdrop fade show"></div>
+    </main>
+    {{> platform/footer}}
+  </body>
+</html>

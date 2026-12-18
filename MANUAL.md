@@ -1,6 +1,6 @@
 # Ticket Chess — Manuel des commandes
 
-Ce document décrit les commandes principales pour gérer le projet Ticket Chess. Pour l'installation, la configuration et le déploiement, voir aussi le [README](README.md).
+Ce document décrit les commandes principales pour gérer le projet Ticket Chess. Pour l'installation, la configuration et le déploiement, voir aussi le [README](README.md). Pour la documentation utilisateur et opérationnelle, voir [la page d'accueil de la doc](src/main/doc/content/index.md).
 
 ## Prérequis
 
@@ -186,8 +186,10 @@ source.url=https://github.com/gcolin/ticketchess
 
 oauth.clientId=<identifiant à renseigner sur le serveur>
 oauth.clientSecret=<secret à renseigner sur le serveur>
-oauth.authorizationUrl=https://auth.example.org/authorize
-oauth.tokenUrl=https://auth.example.org/token
+oauth.authorizationUrl=https://auth.example.org/oauth/authorize
+oauth.tokenUrl=https://auth.example.org/oauth/token
+# Déconnexion IdP : dérivée automatiquement en …/oauth/logout si l’URL se termine par /authorize
+#oauth.logoutUrl=https://auth.example.org/oauth/logout
 
 jwt.key=<clé aléatoire d'au moins 32 caractères>
 

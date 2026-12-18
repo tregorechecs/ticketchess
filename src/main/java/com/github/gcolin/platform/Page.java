@@ -8,6 +8,9 @@ public class Page {
     private boolean membershipsEnabled = true;
     private boolean eventsEnabled = true;
     private boolean paymentsEnabled = true;
+    private boolean playerIndexEnabled = true;
+    private boolean customPlayerEnabled = true;
+    private boolean emailEnabled = true;
     private String orgName;
     private String orgEmail;
     private String orgAddress;
@@ -72,6 +75,30 @@ public class Page {
 
     public void setPaymentsEnabled(boolean paymentsEnabled) {
         this.paymentsEnabled = paymentsEnabled;
+    }
+
+    public boolean isPlayerIndexEnabled() {
+        return playerIndexEnabled;
+    }
+
+    public void setPlayerIndexEnabled(boolean playerIndexEnabled) {
+        this.playerIndexEnabled = playerIndexEnabled;
+    }
+
+    public boolean isCustomPlayerEnabled() {
+        return customPlayerEnabled;
+    }
+
+    public void setCustomPlayerEnabled(boolean customPlayerEnabled) {
+        this.customPlayerEnabled = customPlayerEnabled;
+    }
+
+    public boolean isEmailEnabled() {
+        return emailEnabled;
+    }
+
+    public void setEmailEnabled(boolean emailEnabled) {
+        this.emailEnabled = emailEnabled;
     }
 
     public String getOrgName() {

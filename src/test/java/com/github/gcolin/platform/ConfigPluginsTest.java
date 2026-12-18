@@ -45,6 +45,9 @@ class ConfigPluginsTest {
         assertTrue(page.isEventsEnabled());
         assertTrue(page.isMembershipsEnabled());
         assertTrue(page.isPaymentsEnabled());
+        assertTrue(page.isPlayerIndexEnabled());
+        assertTrue(page.isCustomPlayerEnabled());
+        assertTrue(page.isEmailEnabled());
         assertTrue(page.isClubRegisterEnabled());
         assertTrue(config.enabledPlugins().containsAll(PluginIds.KNOWN));
     }
@@ -57,6 +60,9 @@ class ConfigPluginsTest {
         assertFalse(page.isEventsEnabled());
         assertTrue(page.isMembershipsEnabled());
         assertFalse(page.isPaymentsEnabled());
+        assertTrue(page.isPlayerIndexEnabled());
+        assertTrue(page.isCustomPlayerEnabled());
+        assertTrue(page.isEmailEnabled());
     }
 
     @Test
@@ -66,6 +72,9 @@ class ConfigPluginsTest {
         assertFalse(page.isEventsEnabled());
         assertFalse(page.isMembershipsEnabled());
         assertFalse(page.isClubRegisterEnabled());
+        assertFalse(page.isPlayerIndexEnabled());
+        assertFalse(page.isCustomPlayerEnabled());
+        assertTrue(page.isEmailEnabled());
         assertTrue(page.isPaymentsEnabled());
         assertEquals(Set.of("payments", "email"), config.enabledPlugins());
     }

@@ -35,10 +35,6 @@ public class CreateUpdateEventTest extends PlaywrightBaseTest {
 
         login(page);
 
-        Locator bouton = page.locator("#admin");
-        assertTrue(bouton.isVisible());
-        bouton.click();
-
         page.navigate(BASE_URL + "/event/new");
 
         Locator name = page.locator("#event_name");
@@ -84,9 +80,7 @@ public class CreateUpdateEventTest extends PlaywrightBaseTest {
         assertTrue(descriptionsubmit.isVisible());
         descriptionsubmit.click();
 
-        Locator events = page.locator("#events");
-        assertTrue(events.isVisible());
-        events.click();
+        page.navigate(BASE_URL + "/event");
 
         Locator filter = page.locator("#filterbutton");
         assertTrue(filter.isVisible());
@@ -125,9 +119,7 @@ public class CreateUpdateEventTest extends PlaywrightBaseTest {
         descriptionsubmit.click();
         page.waitForLoadState();
 
-        Locator eventsNav = page.locator("#events");
-        assertTrue(eventsNav.isVisible());
-        eventsNav.click();
+        page.navigate(BASE_URL + "/event");
 
         assertTrue(filter.isVisible());
         filter.click();
@@ -182,8 +174,7 @@ public class CreateUpdateEventTest extends PlaywrightBaseTest {
         eventSubmit = page.locator("#event_submit");
         eventSubmit.click();
 
-        assertTrue(events.isVisible());
-        events.click();
+        page.navigate(BASE_URL + "/event");
 
         assertTrue(table.isVisible());
         assertThat(table).not().containsText("my super event");

@@ -88,8 +88,7 @@ public class RegisterToEventTest extends PlaywrightBaseTest {
         Locator eventSubmit = page.locator("#event_submit");
         eventSubmit.click();
 
-        Locator myevents = page.locator("#myevents");
-        myevents.click();
+        clickUserMenuItem(page, "#myevents");
 
         status = page.locator("td.js-status").last();
         assertThat(status).containsText("Payé");
@@ -126,7 +125,7 @@ public class RegisterToEventTest extends PlaywrightBaseTest {
                 remove.click();
             }
 
-            myevents.click();
+            clickUserMenuItem(page, "#myevents");
         }
 
         Locator msg = page.locator(".bg-body");
@@ -179,6 +178,7 @@ public class RegisterToEventTest extends PlaywrightBaseTest {
         Locator bouton = page.locator("#googleauth2");
         assertTrue(bouton.isVisible());
         bouton.click();
+        completeAuthSimLogin(page);
 
         bouton = page.locator("#register");
         assertTrue(bouton.isVisible());

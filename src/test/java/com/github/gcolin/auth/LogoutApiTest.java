@@ -1,22 +1,23 @@
 package com.github.gcolin.auth;
 
-import com.github.gcolin.platform.RequestContext;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.github.gcolin.platform.TestContext;
 import com.github.gcolin.platform.Config;
-import com.github.gcolin.auth.ActiveLoggedUsers;
-import com.github.gcolin.auth.LoggedUser;
+import com.github.gcolin.platform.RequestContext;
+import com.github.gcolin.platform.TestContext;
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
-import java.lang.reflect.Field;
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
 class LogoutApiTest {
@@ -35,7 +36,7 @@ class LogoutApiTest {
         when(request.getSession(false)).thenReturn(session);
         when(session.getId()).thenReturn("session-id-123");
         when(loggedUser.getClaims()).thenReturn(null);
-        when(config.getLoginUrl()).thenReturn("http://localhost:8080");
+        when(config.getOauthLogoutUrl()).thenReturn(null);
         when(uriInfo.getBaseUri()).thenReturn(URI.create("http://localhost:8080"));
 
         try (TestContext tc = TestContext.open(app -> {
@@ -67,7 +68,7 @@ class LogoutApiTest {
 
         when(request.getSession(false)).thenReturn(null);
         when(loggedUser.getClaims()).thenReturn(null);
-        when(config.getLoginUrl()).thenReturn("http://localhost:8080");
+        when(config.getOauthLogoutUrl()).thenReturn(null);
         when(uriInfo.getBaseUri()).thenReturn(URI.create("http://localhost:8080"));
 
         try (TestContext tc = TestContext.open(app -> {
@@ -85,4 +86,71 @@ class LogoutApiTest {
         }
     }
 
+    @Test
+    void logoutShouldRedirectToIdpWithoutIdToken() throws Exception {
+        LogoutApi api = new LogoutApi();
+
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        LoggedUser loggedUser = mock(LoggedUser.class);
+        Config config = mock(Config.class);
+        UriInfo uriInfo = mock(UriInfo.class);
+
+        when(request.getSession(false)).thenReturn(null);
+        when(loggedUser.getClaims()).thenReturn(null);
+        when(config.getOauthLogoutUrl()).thenReturn("https://oauth2.example.org/oauth/logout");
+        when(config.getPublicBaseUrl()).thenReturn("https://app.example.org");
+
+        try (TestContext tc = TestContext.open(app -> {
+            app.setConfig(config);
+            app.setActiveLoggedUsers(mock(ActiveLoggedUsers.class));
+        }, ctx -> {
+            ctx.setLoggedUser(loggedUser);
+        })) {
+            RequestContext.require().setRequest(request);
+            RequestContext.require().setUriInfo(uriInfo);
+
+            Response response = api.logout();
+
+            assertEquals(303, response.getStatus());
+            String location = response.getLocation().toString();
+            assertTrue(location.startsWith("https://oauth2.example.org/oauth/logout?"));
+            assertTrue(location.contains("post_logout_redirect_uri="
+                    + URLEncoder.encode("https://app.example.org", StandardCharsets.UTF_8)));
+            assertTrue(!location.contains("id_token_hint="));
+        }
+    }
+
+    @Test
+    void logoutShouldIncludeIdTokenHintWhenPresent() throws Exception {
+        LogoutApi api = new LogoutApi();
+
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        LoggedUser loggedUser = mock(LoggedUser.class);
+        Config config = mock(Config.class);
+        UriInfo uriInfo = mock(UriInfo.class);
+        Claims claims = mock(Claims.class);
+
+        when(request.getSession(false)).thenReturn(null);
+        when(loggedUser.getClaims()).thenReturn(claims);
+        when(claims.getId()).thenReturn("eyJhbGciOiJSUzI1NiJ9.payload.sig");
+        when(config.getOauthLogoutUrl()).thenReturn("https://oauth2.example.org/oauth/logout");
+        when(config.getPublicBaseUrl()).thenReturn("https://app.example.org");
+
+        try (TestContext tc = TestContext.open(app -> {
+            app.setConfig(config);
+            app.setActiveLoggedUsers(mock(ActiveLoggedUsers.class));
+        }, ctx -> {
+            ctx.setLoggedUser(loggedUser);
+        })) {
+            RequestContext.require().setRequest(request);
+            RequestContext.require().setUriInfo(uriInfo);
+
+            Response response = api.logout();
+
+            assertEquals(303, response.getStatus());
+            String location = response.getLocation().toString();
+            assertTrue(location.contains("id_token_hint="
+                    + URLEncoder.encode("eyJhbGciOiJSUzI1NiJ9.payload.sig", StandardCharsets.UTF_8)));
+        }
+    }
 }

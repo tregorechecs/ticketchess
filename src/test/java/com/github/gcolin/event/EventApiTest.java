@@ -356,7 +356,7 @@ class EventApiTest extends ApiTestBase {
 
             Response response = api.postEventEdit(
                     true, false, 9, "desc", null, null, null, null, null, null, null, null, null, null, null, null,
-                    null, null, null, null, null, null);
+                    null, null, null, null, null, null, null, null);
 
             assertEquals(303, response.getStatus());
             assertEquals(URI.create("http://localhost:8080/event/9/edit?success=save"), response.getLocation());
@@ -389,7 +389,7 @@ class EventApiTest extends ApiTestBase {
 
             Response response = api.postEventEdit(
                     false, true, 11, null, "login", null, null, "pwd", null, null, null, null, null, null, null,
-                    null, null, null, null, null, null, "1");
+                    null, null, null, null, null, null, null, null, "1");
 
             assertEquals(303, response.getStatus());
             assertEquals(URI.create("http://localhost:8080/event/11/edit?success=save"), response.getLocation());

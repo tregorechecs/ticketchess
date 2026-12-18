@@ -34,6 +34,7 @@ import java.util.Properties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.github.gcolin.platform.Caches;
+import com.github.gcolin.platform.RequestContext;
 import com.github.gcolin.player.Find;
 
 public class RegisterService {
@@ -97,10 +98,19 @@ public class RegisterService {
     }
 
     public PlayerSubscription registerPlayerToEvent(Integer eventId, String nrffeString, String email) {
-        return registerPlayerToEvent(eventService.find(eventId), find.player(nrffeString, null), email);
+        return registerPlayerToEvent(eventId, nrffeString, email, null);
+    }
+
+    public PlayerSubscription registerPlayerToEvent(
+            Integer eventId, String nrffeString, String email, Integer schoolId) {
+        return registerPlayerToEvent(eventService.find(eventId), find.player(nrffeString, null), email, schoolId);
     }
 
     public PlayerSubscription registerPlayerToEvent(Event event, IPlayer player, String email) {
+        return registerPlayerToEvent(event, player, email, null);
+    }
+
+    public PlayerSubscription registerPlayerToEvent(Event event, IPlayer player, String email, Integer schoolId) {
         String playerRef = resolvePlayerReference(player);
         PlayerSubscription existing = playerSubscriptionService.findByEventAndNrffe(event, playerRef);
         if (existing != null) {
@@ -126,7 +136,7 @@ public class RegisterService {
                 && maxSubscriptions > 0
                 && playerSubscriptionService.countByEvent(event) >= maxSubscriptions) {
             logger.info("max subscriptions reached for event {}", event.getId());
-            createPendingSubscription(event, email, playerRef);
+            createPendingSubscription(event, email, playerRef, schoolId);
             return null;
         }
 
@@ -138,7 +148,7 @@ public class RegisterService {
                 && playerSubscriptionService.countByEventCollection(eventCollection.getId())
                     >= maxCollectionSubscriptions) {
             logger.info("max subscriptions reached for event collection {}", eventCollection.getId());
-            createPendingSubscription(event, email, playerRef);
+            createPendingSubscription(event, email, playerRef, schoolId);
             return null;
             }
         }
@@ -147,12 +157,14 @@ public class RegisterService {
         subscription.setEvent(event);
         subscription.setNrFfe(playerRef);
         subscription.setCreationUser(email);
+        subscription.setSchoolId(schoolId);
 
         long priceCents = ServiceUtils.calculatePrice(player, event);
 
         subscription.setAmountCents(priceCents);
         subscription.setStatus(priceCents == 0 ? PlayerSubscriptionStatus.PAID : PlayerSubscriptionStatus.NOT_PAID);
         playerSubscriptionService.persist(subscription);
+        upsertLicenceSchool(playerRef, schoolId);
 
         SimpleDateFormat sdf = new SimpleDateFormat("EEEE dd MMMM yyyy", Locale.FRANCE);
         RegistrationMail registrationMail = new RegistrationMail();
@@ -223,12 +235,25 @@ public class RegisterService {
         return true;
     }
 
-    private void createPendingSubscription(Event event, String email, String playerRef) {
+    private void createPendingSubscription(Event event, String email, String playerRef, Integer schoolId) {
         PlayerPendingSubscription pending = new PlayerPendingSubscription();
         pending.setEvent(event);
         pending.setNrFfe(playerRef);
         pending.setCreationUser(email);
+        pending.setSchoolId(schoolId);
         playerPendingSubscriptionDao.persist(pending);
+        upsertLicenceSchool(playerRef, schoolId);
+    }
+
+    private void upsertLicenceSchool(String playerRef, Integer schoolId) {
+        if (schoolId == null || playerRef == null || playerRef.isBlank()) {
+            return;
+        }
+        try {
+            RequestContext.require().licenceSchoolDao().upsert(playerRef, schoolId);
+        } catch (IllegalStateException ignored) {
+            // unit tests without RequestContext
+        }
     }
 
     private String resolvePlayerReference(IPlayer player) {
@@ -363,6 +388,7 @@ public class RegisterService {
         subscription.setEvent(targetEvent);
         subscription.setNrFfe(pending.getNrFfe());
         subscription.setCreationUser(pending.getCreationUser());
+        subscription.setSchoolId(pending.getSchoolId());
 
         long priceCents = ServiceUtils.calculatePrice(player, targetEvent);
         subscription.setAmountCents(priceCents);

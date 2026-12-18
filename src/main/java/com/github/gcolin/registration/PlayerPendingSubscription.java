@@ -13,6 +13,8 @@ public class PlayerPendingSubscription extends TimedEntity {
 
     private Event event;
 
+    private Integer schoolId;
+
     public Integer getId() {
         return id;
     }
@@ -43,5 +45,13 @@ public class PlayerPendingSubscription extends TimedEntity {
 
     public void setEvent(Event event) {
         this.event = event;
+    }
+
+    public Integer getSchoolId() {
+        return schoolId;
+    }
+
+    public void setSchoolId(Integer schoolId) {
+        this.schoolId = schoolId;
     }
 }

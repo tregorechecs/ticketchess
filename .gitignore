@@ -4,6 +4,8 @@
 # Log files
 *.log
 logs/
+orgs/
+*.xlsx
 
 # Package files
 *.jar

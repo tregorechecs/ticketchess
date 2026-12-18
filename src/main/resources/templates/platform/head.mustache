@@ -80,5 +80,33 @@
         .bg-chess-overlay {
           background: url('{{contextPath}}{{backgroundUrl}}') center / cover no-repeat fixed;
         }
+        @media (max-width: 767.98px) {
+          .navbar-user-menu > .dropdown-menu {
+            display: block;
+            position: static;
+            float: none;
+            width: auto;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
+          }
+          .navbar-user-menu > .dropdown-menu .dropdown-item {
+            color: rgba(255, 255, 255, 0.75);
+            padding: 0.5rem 0;
+          }
+          .navbar-user-menu > .dropdown-menu .dropdown-item:hover,
+          .navbar-user-menu > .dropdown-menu .dropdown-item:focus,
+          .navbar-user-menu > .dropdown-menu .dropdown-item.active {
+            color: #fff;
+            background: transparent;
+          }
+          .navbar-user-menu > .dropdown-menu .dropdown-divider {
+            border-color: rgba(255, 255, 255, 0.2);
+            margin: 0.35rem 0;
+          }
+        }
       </style>
 </head>

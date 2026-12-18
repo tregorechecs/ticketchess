@@ -104,3 +104,208 @@ table th {
 .admin-table-scroll {
   overflow-x: auto;
 }
+
+// Collapsible admin sidebar
+$admin-sidebar-width: 15rem;
+$admin-sidebar-collapsed-width: 4rem;
+
+.admin-shell {
+  min-height: 0;
+  width: 100%;
+}
+
+.admin-sidebar {
+  --admin-sidebar-bg: #1f2a37;
+  --admin-sidebar-fg: #f3f4f6;
+  --admin-sidebar-muted: #9ca3af;
+  --admin-sidebar-active-bg: rgba(255, 255, 255, .12);
+  flex: 0 0 $admin-sidebar-width;
+  width: $admin-sidebar-width;
+  max-width: $admin-sidebar-width;
+  background: var(--admin-sidebar-bg);
+  color: var(--admin-sidebar-fg);
+  display: flex;
+  flex-direction: column;
+  transition: width .2s ease, flex-basis .2s ease, max-width .2s ease, transform .2s ease;
+  z-index: 1040;
+  overflow: hidden;
+}
+
+.admin-sidebar-header {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .75rem .5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+}
+
+.admin-sidebar-header .admin-nav-hub {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin-sidebar-toggle {
+  color: var(--admin-sidebar-fg) !important;
+  padding: .25rem .4rem;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+
+.admin-sidebar-toggle:hover,
+.admin-sidebar-toggle:focus {
+  color: #fff !important;
+}
+
+.admin-sidebar-nav {
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: .5rem 0 1rem;
+  flex: 1 1 auto;
+}
+
+.admin-nav-section {
+  margin-bottom: .75rem;
+}
+
+.admin-nav-section-title {
+  font-size: .7rem;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--admin-sidebar-muted);
+  padding: .35rem .9rem;
+  white-space: nowrap;
+}
+
+.admin-nav-link {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  color: var(--admin-sidebar-fg);
+  text-decoration: none;
+  padding: .45rem .9rem;
+  min-height: 2.25rem;
+  white-space: nowrap;
+}
+
+.admin-nav-link:hover,
+.admin-nav-link:focus {
+  color: #fff;
+  background: rgba(255, 255, 255, .08);
+}
+
+.admin-nav-link.active {
+  background: var(--admin-sidebar-active-bg);
+  color: #fff;
+  font-weight: 600;
+}
+
+.admin-nav-link i {
+  flex: 0 0 1.25rem;
+  width: 1.25rem;
+  text-align: center;
+  font-size: 1.1rem;
+}
+
+.admin-nav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-sidebar.is-collapsed {
+  flex-basis: $admin-sidebar-collapsed-width;
+  width: $admin-sidebar-collapsed-width;
+  max-width: $admin-sidebar-collapsed-width;
+}
+
+.admin-sidebar.is-collapsed .admin-nav-label,
+.admin-sidebar.is-collapsed .admin-nav-section-title {
+  opacity: 0;
+  width: 0;
+  overflow: hidden;
+}
+
+.admin-sidebar.is-collapsed .admin-nav-link {
+  justify-content: center;
+  padding-left: .5rem;
+  padding-right: .5rem;
+}
+
+.admin-sidebar.is-collapsed .admin-sidebar-header {
+  justify-content: center;
+  flex-direction: column;
+}
+
+.admin-sidebar.is-collapsed .admin-nav-hub .admin-nav-label {
+  display: none;
+}
+
+.admin-main-wrap {
+  min-width: 0;
+  background: transparent;
+}
+
+.admin-mobile-bar {
+  padding: .5rem .75rem 0;
+}
+
+.admin-sidebar-backdrop {
+  display: none;
+}
+
+.dashboard-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.dashboard-kpi-value {
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.dashboard-todo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 991.98px) {
+  .dashboard-todo-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .dashboard-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .admin-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    transform: translateX(-105%);
+    box-shadow: none;
+  }
+
+  .admin-sidebar.is-mobile-open {
+    transform: translateX(0);
+    box-shadow: .5rem 0 1.5rem rgba(0, 0, 0, .35);
+  }
+
+  .admin-sidebar-backdrop:not([hidden]) {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, .45);
+    z-index: 1035;
+  }
+
+  body.admin-sidebar-mobile-open {
+    overflow: hidden;
+  }
+}

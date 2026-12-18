@@ -244,7 +244,7 @@ public class PlayerSubscriptionDao extends AbstractDao<PlayerSubscription> {
             touchCreated(sub);
             int id = Db.insertReturningInt(
                     "INSERT INTO player_subscription (created_at, updated_at, nr_ffe, creation_user, event_id, status,"
-                            + " payment_id, amountcents, attendance_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            + " payment_id, amountcents, attendance_at, school_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     sub.getCreatedAt(),
                     sub.getUpdatedAt(),
                     sub.getNrFfe(),
@@ -253,13 +253,14 @@ public class PlayerSubscriptionDao extends AbstractDao<PlayerSubscription> {
                     Db.enumOrdinal(sub.getStatus()),
                     Db.fkLongId(sub.getPayment()),
                     sub.getAmountCents(),
-                    sub.getAttendanceAt());
+                    sub.getAttendanceAt(),
+                    sub.getSchoolId());
             sub.setId(id);
         } else {
             touchUpdated(sub);
             Db.update(
                     "UPDATE player_subscription SET updated_at = ?, nr_ffe = ?, creation_user = ?, event_id = ?,"
-                            + " status = ?, payment_id = ?, amountcents = ?, attendance_at = ? WHERE id = ?",
+                            + " status = ?, payment_id = ?, amountcents = ?, attendance_at = ?, school_id = ? WHERE id = ?",
                     sub.getUpdatedAt(),
                     sub.getNrFfe(),
                     sub.getCreationUser(),
@@ -268,6 +269,7 @@ public class PlayerSubscriptionDao extends AbstractDao<PlayerSubscription> {
                     Db.fkLongId(sub.getPayment()),
                     sub.getAmountCents(),
                     sub.getAttendanceAt(),
+                    sub.getSchoolId(),
                     sub.getId());
         }
     }

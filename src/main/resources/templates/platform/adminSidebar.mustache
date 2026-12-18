@@ -1,0 +1,145 @@
+<aside id="adminSidebar" class="admin-sidebar" aria-label="{{#i18n}}menu.admin{{/i18n}}">
+  <div class="admin-sidebar-header">
+    <a class="admin-nav-link admin-nav-hub {{#adminNavDashboard}}active{{/adminNavDashboard}}" href="{{contextPath}}/admin" title="{{#i18n}}menu.dashboard{{/i18n}}">
+      <i class="bi bi-speedometer2" aria-hidden="true"></i>
+      <span class="admin-nav-label">{{#i18n}}menu.dashboard{{/i18n}}</span>
+    </a>
+    <button type="button"
+            class="admin-sidebar-toggle btn btn-sm btn-link text-decoration-none"
+            id="adminSidebarToggle"
+            aria-controls="adminSidebar"
+            aria-expanded="true"
+            title="{{#i18n}}admin.sidebar.collapse{{/i18n}}"
+            data-expand-label="{{#i18n}}admin.sidebar.expand{{/i18n}}">
+      <i class="bi bi-chevron-double-left" aria-hidden="true"></i>
+      <span class="visually-hidden">{{#i18n}}admin.sidebar.collapse{{/i18n}}</span>
+    </button>
+  </div>
+
+  <nav class="admin-sidebar-nav">
+    {{#adminSectionEvent}}
+    <div class="admin-nav-section">
+      <div class="admin-nav-section-title">{{#i18n}}admin.section.event{{/i18n}}</div>
+      {{#pageConfig.eventsEnabled}}{{#user.canManageEvents}}
+      <a class="admin-nav-link {{#adminNavEvents}}active{{/adminNavEvents}}" href="{{contextPath}}/admin/events" title="{{#i18n}}menu.adminEvents{{/i18n}}">
+        <i class="bi bi-list-nested" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}menu.adminEvents{{/i18n}}</span>
+      </a>
+      <a class="admin-nav-link {{#adminNavPlayerSubscriptions}}active{{/adminNavPlayerSubscriptions}}" href="{{contextPath}}/playersubscription-admin" title="{{#i18n}}menu.playerSubscriptionsAdmin{{/i18n}}">
+        <i class="bi bi-person-check" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}menu.playerSubscriptionsAdmin{{/i18n}}</span>
+      </a>
+      <a class="admin-nav-link {{#adminNavSchools}}active{{/adminNavSchools}}" href="{{contextPath}}/school-admin" title="{{#i18n}}school.admin.title{{/i18n}}">
+        <i class="bi bi-mortarboard" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}school.admin.title{{/i18n}}</span>
+      </a>
+      {{/user.canManageEvents}}{{/pageConfig.eventsEnabled}}
+      {{#pageConfig.paymentsEnabled}}{{#user.canManagePayments}}
+      <a class="admin-nav-link {{#adminNavPayments}}active{{/adminNavPayments}}" href="{{contextPath}}/payment" title="{{#i18n}}menu.payments{{/i18n}}">
+        <i class="bi bi-credit-card" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}menu.payments{{/i18n}}</span>
+      </a>
+      {{/user.canManagePayments}}{{/pageConfig.paymentsEnabled}}
+    </div>
+    {{/adminSectionEvent}}
+
+    {{#adminSectionUsers}}
+    <div class="admin-nav-section">
+      <div class="admin-nav-section-title">{{#i18n}}admin.section.users{{/i18n}}</div>
+      {{#pageConfig.customPlayerEnabled}}{{#user.canManageEvents}}
+      <a class="admin-nav-link {{#adminNavPlayers}}active{{/adminNavPlayers}}" href="{{contextPath}}/customplayer" title="{{#i18n}}menu.players{{/i18n}}">
+        <i class="bi bi-people" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}menu.players{{/i18n}}</span>
+      </a>
+      {{/user.canManageEvents}}{{/pageConfig.customPlayerEnabled}}
+      {{#user.admin}}
+      {{#pageConfig.playerIndexEnabled}}
+      <a class="admin-nav-link {{#adminNavDatabasePlayers}}active{{/adminNavDatabasePlayers}}" href="{{contextPath}}/database/manual-players" title="{{#i18n}}menu.databasePlayers{{/i18n}}">
+        <i class="bi bi-person-plus" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}menu.databasePlayers{{/i18n}}</span>
+      </a>
+      <a class="admin-nav-link {{#adminNavDatabase}}active{{/adminNavDatabase}}" href="{{contextPath}}/database" title="{{#i18n}}menu.database{{/i18n}}">
+        <i class="bi bi-database" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}menu.database{{/i18n}}</span>
+      </a>
+      {{/pageConfig.playerIndexEnabled}}
+      <a class="admin-nav-link {{#adminNavLoggedUsers}}active{{/adminNavLoggedUsers}}" href="{{contextPath}}/logged-users" title="{{#i18n}}menu.loggedUsers{{/i18n}}">
+        <i class="bi bi-person-lines-fill" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}menu.loggedUsers{{/i18n}}</span>
+      </a>
+      <a class="admin-nav-link {{#adminNavUserAuthorizations}}active{{/adminNavUserAuthorizations}}" href="{{contextPath}}/user-authorization" title="{{#i18n}}menu.userAuthorizations{{/i18n}}">
+        <i class="bi bi-shield-lock" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}menu.userAuthorizations{{/i18n}}</span>
+      </a>
+      <a class="admin-nav-link {{#adminNavLogas}}active{{/adminNavLogas}}" href="{{contextPath}}/logas" title="{{#i18n}}menu.logas{{/i18n}}">
+        <i class="bi bi-incognito" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}menu.logas{{/i18n}}</span>
+      </a>
+      {{/user.admin}}
+    </div>
+    {{/adminSectionUsers}}
+
+    {{#adminSectionMembership}}
+    <div class="admin-nav-section">
+      <div class="admin-nav-section-title">{{#i18n}}admin.section.membership{{/i18n}}</div>
+      <a class="admin-nav-link {{#adminNavMemberships}}active{{/adminNavMemberships}}" href="{{contextPath}}/membership" title="{{#i18n}}menu.memberships{{/i18n}}">
+        <i class="bi bi-person-vcard" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}menu.memberships{{/i18n}}</span>
+      </a>
+      <a class="admin-nav-link {{#adminNavMembershipOptions}}active{{/adminNavMembershipOptions}}" href="{{contextPath}}/membership-option-admin" title="{{#i18n}}menu.membershipOptions{{/i18n}}">
+        <i class="bi bi-toggles" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}menu.membershipOptions{{/i18n}}</span>
+      </a>
+      <a class="admin-nav-link {{#adminNavMembershipOptionFiles}}active{{/adminNavMembershipOptionFiles}}" href="{{contextPath}}/membership-option-files" title="{{#i18n}}menu.membershipOptionFiles{{/i18n}}">
+        <i class="bi bi-folder" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}menu.membershipOptionFiles{{/i18n}}</span>
+      </a>
+      {{#user.canManagePayments}}
+      <a class="admin-nav-link {{#adminNavLicenses}}active{{/adminNavLicenses}}" href="{{contextPath}}/license-admin" title="{{#i18n}}menu.licenses{{/i18n}}">
+        <i class="bi bi-card-list" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}menu.licenses{{/i18n}}</span>
+      </a>
+      {{/user.canManagePayments}}
+    </div>
+    {{/adminSectionMembership}}
+
+    {{#user.admin}}
+    <div class="admin-nav-section">
+      <div class="admin-nav-section-title">{{#i18n}}admin.section.system{{/i18n}}</div>
+      {{#user.platformAdmin}}
+      <a class="admin-nav-link {{#adminNavOrganisations}}active{{/adminNavOrganisations}}" href="{{contextPath}}/admin/organisations" title="{{#i18n}}menu.organisations{{/i18n}}">
+        <i class="bi bi-building" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}menu.organisations{{/i18n}}</span>
+      </a>
+      {{/user.platformAdmin}}
+      {{#currentOrgId}}
+      <a class="admin-nav-link {{#adminNavCurrentOrg}}active{{/adminNavCurrentOrg}}" href="{{contextPath}}/admin/organisations/{{currentOrgId}}" title="{{#i18n}}page.organisationEdit{{/i18n}}">
+        <i class="bi bi-building-gear" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}page.organisationEdit{{/i18n}}</span>
+      </a>
+      {{/currentOrgId}}
+      {{#user.platformAdmin}}
+      <a class="admin-nav-link {{#adminNavPlatform}}active{{/adminNavPlatform}}" href="{{contextPath}}/admin/org" title="{{#i18n}}page.adminOrg{{/i18n}}">
+        <i class="bi bi-bank" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}page.adminOrg{{/i18n}}</span>
+      </a>
+      {{/user.platformAdmin}}
+      <a class="admin-nav-link" href="{{contextPath}}/admin/clear-cache" title="{{#i18n}}action.clearCache{{/i18n}}">
+        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}action.clearCache{{/i18n}}</span>
+      </a>
+      {{#pageConfig.emailEnabled}}
+      <a class="admin-nav-link {{#adminNavMail}}active{{/adminNavMail}}" href="{{contextPath}}/admin/mail" title="{{#i18n}}page.adminMail{{/i18n}}">
+        <i class="bi bi-envelope" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}page.adminMail{{/i18n}}</span>
+      </a>
+      {{/pageConfig.emailEnabled}}
+      <a class="admin-nav-link {{#adminNavSeasons}}active{{/adminNavSeasons}}" href="{{contextPath}}/admin/seasons" title="{{#i18n}}page.seasons{{/i18n}}">
+        <i class="bi bi-calendar-range" aria-hidden="true"></i>
+        <span class="admin-nav-label">{{#i18n}}page.seasons{{/i18n}}</span>
+      </a>
+    </div>
+    {{/user.admin}}
+  </nav>
+</aside>
+<div id="adminSidebarBackdrop" class="admin-sidebar-backdrop" hidden></div>

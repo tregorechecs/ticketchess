@@ -199,7 +199,7 @@ class EventRegisterApiTest {
         event.setId(4);
 
         when(user.getEmail()).thenReturn("user@test.com");
-        when(registerService.registerPlayerToEvent(4, "123", "user@test.com")).thenReturn(null);
+        when(registerService.registerPlayerToEvent(4, "123", "user@test.com", null)).thenReturn(null);
         when(eventDao.find(4)).thenReturn(event);
         when(pendingDao.findByEventAndNrffe(event, "123")).thenReturn(null);
 
@@ -213,7 +213,7 @@ class EventRegisterApiTest {
                     ctx.setUriInfo(mockUriInfo(URI.create("http://localhost:8080/event/my?success=register")));
                 })) {
             WebApplicationException ex =
-                    assertThrows(WebApplicationException.class, () -> api.registerSave(4, "123"));
+                    assertThrows(WebApplicationException.class, () -> api.registerSave(4, "123", null));
             assertEquals(409, ex.getResponse().getStatus());
         }
     }
@@ -234,7 +234,7 @@ class EventRegisterApiTest {
         pending.setNrFfe("123");
 
         when(user.getEmail()).thenReturn("user@test.com");
-        when(registerService.registerPlayerToEvent(5, "123", "user@test.com")).thenReturn(null);
+        when(registerService.registerPlayerToEvent(5, "123", "user@test.com", null)).thenReturn(null);
         when(eventDao.find(5)).thenReturn(event);
         when(pendingDao.findByEventAndNrffe(event, "123")).thenReturn(pending);
 
@@ -247,7 +247,7 @@ class EventRegisterApiTest {
                     ctx.setPlayerPendingSubscriptionDao(pendingDao);
                     ctx.setUriInfo(mockUriInfo(URI.create("http://localhost:8080/event/my?success=pending")));
                 })) {
-            Response response = api.registerSave(5, "123");
+            Response response = api.registerSave(5, "123", null);
 
             assertEquals(303, response.getStatus());
             assertEquals(URI.create("http://localhost:8080/event/my?success=pending"), response.getLocation());
@@ -267,17 +267,20 @@ class EventRegisterApiTest {
         event.setId(8);
         sub.setEvent(event);
 
+        EventDao eventDao = mock(EventDao.class);
         when(user.getEmail()).thenReturn("user@test.com");
-        when(registerService.registerPlayerToEvent(8, "777", "user@test.com")).thenReturn(sub);
+        when(eventDao.find(8)).thenReturn(event);
+        when(registerService.registerPlayerToEvent(8, "777", "user@test.com", null)).thenReturn(sub);
 
         try (TestContext tc = TestContext.open(
                 app -> app.setCaches(new Caches()),
                 ctx -> {
                     ctx.setRegisterService(registerService);
                     ctx.setLoggedUser(user);
+                    ctx.setEventDao(eventDao);
                     ctx.setUriInfo(mockUriInfo(URI.create("http://localhost:8080/event/8?success=register")));
                 })) {
-            Response response = api.registerSave(8, "777");
+            Response response = api.registerSave(8, "777", null);
 
             assertEquals(303, response.getStatus());
             assertEquals(URI.create("http://localhost:8080/event/8?success=register"), response.getLocation());
@@ -297,17 +300,20 @@ class EventRegisterApiTest {
         event.setId(9);
         sub.setEvent(event);
 
+        EventDao eventDao = mock(EventDao.class);
         when(user.getEmail()).thenReturn("user@test.com");
-        when(registerService.registerPlayerToEvent(9, "555", "user@test.com")).thenReturn(sub);
+        when(eventDao.find(9)).thenReturn(event);
+        when(registerService.registerPlayerToEvent(9, "555", "user@test.com", null)).thenReturn(sub);
 
         try (TestContext tc = TestContext.open(
                 app -> app.setCaches(new Caches()),
                 ctx -> {
                     ctx.setRegisterService(registerService);
                     ctx.setLoggedUser(user);
+                    ctx.setEventDao(eventDao);
                     ctx.setUriInfo(mockUriInfo(URI.create("http://localhost:8080/event/my?success=register")));
                 })) {
-            Response response = api.registerSave(9, "555");
+            Response response = api.registerSave(9, "555", null);
 
             assertEquals(303, response.getStatus());
             assertEquals(URI.create("http://localhost:8080/event/my?success=register"), response.getLocation());
@@ -361,7 +367,7 @@ class EventRegisterApiTest {
                     ctx.setRegisterService(registerService);
                     ctx.setUriInfo(mockUriInfo(URI.create("http://localhost:8080/event/9")));
                 })) {
-            Response response = api.registerEditSave(9, 9, 22, "true", "u@test.com", "777", "PAID", null);
+            Response response = api.registerEditSave(9, 9, 22, "true", "u@test.com", "777", "PAID", null, null);
 
             assertEquals(303, response.getStatus());
             assertEquals(URI.create("http://localhost:8080/event/9"), response.getLocation());

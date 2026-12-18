@@ -1,8 +1,7 @@
 {{> platform/head}}
 <html>
   <body class="d-flex flex-column min-vh-100 bg-chess-overlay">
-    {{> platform/menubar}}
-    <main class="container flex-fill mt-3">
+    {{> platform/adminShellStart}}
       <nav aria-label="breadcrumb" class="mb-3 mt-3">
         <ol class="breadcrumb bg-body rounded px-3 py-2 mb-0">
           <li class="breadcrumb-item"><a href="{{contextPath}}/">{{#i18n}}breadcrumb.home{{/i18n}}</a></li>
@@ -54,6 +53,7 @@
                 <td class="d-flex gap-1">
                   <a href="{{contextPath}}/eventcollection/{{id}}" class="btn btn-sm btn-outline-primary">{{#i18n}}action.edit{{/i18n}}</a>
                   <a href="{{contextPath}}/eventcollection/{{id}}/statistics" class="btn btn-sm btn-outline-info">&#128202; {{#i18n}}event.statistics{{/i18n}}</a>
+                  <a href="{{contextPath}}/eventcollection/{{id}}/sharlychess" class="btn btn-sm btn-outline-dark">{{#i18n}}action.exportSharlyChess{{/i18n}}</a>
                   <a href="{{contextPath}}/eventcollection/{{id}}/mail" class="btn btn-sm btn-secondary">&#9993; {{#i18n}}mail.send{{/i18n}}</a>
                 </td>
               </tr>
@@ -67,7 +67,6 @@
           </table>
         </div>
       </div>
-    </main>
-    {{> platform/footer}}
+    {{> platform/adminShellEnd}}
   </body>
 </html>

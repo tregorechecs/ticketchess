@@ -1,8 +1,7 @@
 {{> platform/head}}
 <html>
   <body class="d-flex flex-column min-vh-100 bg-chess-overlay">
-    {{> platform/menubar}}
-    <main class="container flex-fill mt-3">
+    {{> platform/adminShellStart}}
       <nav aria-label="breadcrumb" class="admin-breadcrumb mb-3">
         <ol class="breadcrumb bg-body rounded px-3 py-2 mb-0">
           <li class="breadcrumb-item"><a href="{{contextPath}}/">{{#i18n}}breadcrumb.home{{/i18n}}</a></li>
@@ -65,50 +64,6 @@
         </form>
       </div>
     </div>
-
-    <div class="admin-table-panel mb-4">
-  <h2 class="h5 mb-2">{{#i18n}}heading.pendingSubscriptionsAdmin{{/i18n}}</h2>
-  <p class="text-body-secondary mb-3">{{playersSubPendingCountsText}}</p>
-        <table class="table table-striped table-sm align-middle mb-0">
-          <thead>
-            <tr>
-              <th scope="col">{{#i18n}}label.licence{{/i18n}}</th>
-              <th scope="col">{{#i18n}}label.lastname{{/i18n}}</th>
-              <th scope="col">{{#i18n}}label.firstname{{/i18n}}</th>
-              <th scope="col">{{#i18n}}label.creationUser{{/i18n}}</th>
-              <th scope="col">{{#i18n}}label.eventId{{/i18n}}</th>
-              <th scope="col">{{#i18n}}label.event{{/i18n}}</th>
-              <th scope="col">{{#i18n}}label.action{{/i18n}}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {{#pendingRows}}
-              <tr>
-                <td>{{licence}}</td>
-                <td>{{lastname}}</td>
-                <td>{{firstname}}</td>
-                <td>{{creationUser}}</td>
-                <td>{{eventId}}</td>
-                <td><a href="{{contextPath}}/event/{{eventId}}">{{eventName}}</a></td>
-                <td>
-                  <form method="post" action="{{contextPath}}/playersubscription-admin" class="m-0"
-                        onsubmit="return confirm('{{#i18n}}action.confirm{{/i18n}}');">
-                    <input type="hidden" name="deletePendingId" value="{{id}}">
-                    {{#seasonId}}
-                      <input type="hidden" name="seasonId" value="{{seasonId}}">
-                    {{/seasonId}}
-                    <button type="submit" class="btn btn-sm btn-outline-danger">{{#i18n}}action.remove{{/i18n}}</button>
-                  </form>
-                </td>
-              </tr>
-            {{/pendingRows}}{{^pendingRows}}
-              <tr>
-                <td colspan="7" class="text-center text-body-secondary">{{#i18n}}playersub.noPendingSubscriptions{{/i18n}}</td>
-              </tr>
-            {{/pendingRows}}
-          </tbody>
-        </table>
-      </div>
 
     <div class="admin-table-panel mb-4">
   <h2 class="h5 mb-2">{{#i18n}}heading.orphanCustomPlayers{{/i18n}}</h2>
@@ -228,8 +183,7 @@
       </table>
     </div>
   
-    </main>
-    {{> platform/footer}}
+    {{> platform/adminShellEnd}}
 
   </body>
 </html>

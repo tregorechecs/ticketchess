@@ -113,6 +113,8 @@ class EventServiceTest {
                 "7",
                 "90",
                 "Haley",
+                null,
+                null,
                 null);
 
         Assertions.assertNotNull(id);
@@ -124,6 +126,8 @@ class EventServiceTest {
         verify(eventOptionDao).setOption(id, EventOptionType.CADENCE, "90");
         verify(eventOptionDao).setOption(id, EventOptionType.PAIRING, "Haley");
         verify(eventOptionDao).setOption(id, EventOptionType.MAX_SUBSCRIPTIONS, "");
+        verify(eventOptionDao).setOption(id, EventOptionType.SCHOOL_DEPARTMENT, "");
+        verify(eventOptionDao).setOption(id, EventOptionType.SCHOOL_TYPE, "");
     }
 
     @Test

@@ -81,6 +81,9 @@ public final class RequestContext {
     private EventGroupFilter eventGroupFilter;
     private PapiService papiService;
     private PapiUlploadService papiUlploadService;
+    private com.github.gcolin.school.SchoolDao schoolDao;
+    private com.github.gcolin.school.LicenceSchoolDao licenceSchoolDao;
+    private com.github.gcolin.school.SchoolImportService schoolImportService;
 
     private RequestContext() {}
 
@@ -718,5 +721,27 @@ public final class RequestContext {
             papiUlploadService = new PapiUlploadService();
         }
         return papiUlploadService;
+    }
+
+    public com.github.gcolin.school.SchoolDao schoolDao() {
+        if (schoolDao == null) {
+            schoolDao = new com.github.gcolin.school.SchoolDao();
+        }
+        return schoolDao;
+    }
+
+    public com.github.gcolin.school.LicenceSchoolDao licenceSchoolDao() {
+        if (licenceSchoolDao == null) {
+            licenceSchoolDao = new com.github.gcolin.school.LicenceSchoolDao();
+        }
+        return licenceSchoolDao;
+    }
+
+    public com.github.gcolin.school.SchoolImportService schoolImportService() {
+        if (schoolImportService == null) {
+            schoolImportService = new com.github.gcolin.school.SchoolImportService();
+            schoolImportService.setSchoolDao(schoolDao());
+        }
+        return schoolImportService;
     }
 }

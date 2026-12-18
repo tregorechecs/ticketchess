@@ -69,6 +69,32 @@ public class IOUtils {
         }
     }
 
+    /** Opens a remote download stream. Caller must close the stream (disconnects the HTTP connection). */
+    public static InputStream openDownloadStream(String fileURL) throws IOException {
+        URLConnection connection = openDownload(fileURL);
+        InputStream in = new BufferedInputStream(connection.getInputStream(), STREAM_BUFFER_SIZE);
+        return new InputStream() {
+            @Override
+            public int read() throws IOException {
+                return in.read();
+            }
+
+            @Override
+            public int read(byte[] b, int off, int len) throws IOException {
+                return in.read(b, off, len);
+            }
+
+            @Override
+            public void close() throws IOException {
+                try {
+                    in.close();
+                } finally {
+                    disconnectQuietly(connection);
+                }
+            }
+        };
+    }
+
     private static URLConnection openDownload(String fileURL) throws IOException {
         URL url = URI.create(fileURL).toURL();
         URLConnection connection = url.openConnection();

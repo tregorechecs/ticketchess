@@ -58,6 +58,11 @@ class CustomPlayerApiTest extends ApiTestBase {
             assertEquals(50L, model.get("totalItems"));
             assertTrue((Boolean) model.get("hasNext"));
             assertFalse((Boolean) model.get("hasPrev"));
+            assertFalse((Boolean) model.get("playersEmpty"));
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> rows = (List<Map<String, Object>>) model.get("playerRows");
+            assertEquals(1, rows.size());
+            assertEquals("Test", rows.get(0).get("name"));
         }
     }
 
@@ -119,7 +124,7 @@ class CustomPlayerApiTest extends ApiTestBase {
         })) {
             RequestContext.require().setUriInfo(mockUriInfo(URI.create("http://localhost:8080/event/my?success=register")));
 
-            Response response = api.save(null, null, "LIC", "Smith", "1990", "John", "true", "1800");
+            Response response = api.save(null, null, "LIC", "Smith", "1990", "John", "true", "1800", null);
 
             assertEquals(303, response.getStatus());
             verify(dao).persist(org.mockito.ArgumentMatchers.any(CustomPlayer.class));
@@ -146,7 +151,8 @@ class CustomPlayerApiTest extends ApiTestBase {
         when(registerService.registerPlayerToEvent(
                         org.mockito.ArgumentMatchers.eq(event),
                         org.mockito.ArgumentMatchers.any(CustomPlayer.class),
-                        org.mockito.ArgumentMatchers.eq("user@test.com")))
+                        org.mockito.ArgumentMatchers.eq("user@test.com"),
+                        org.mockito.ArgumentMatchers.isNull()))
                 .thenReturn(sub);
 
         try (TestContext tc = TestContext.open(app -> {
@@ -160,7 +166,7 @@ class CustomPlayerApiTest extends ApiTestBase {
         })) {
             RequestContext.require().setUriInfo(mockUriInfo(URI.create("http://localhost:8080/event/5?success=register")));
 
-            Response response = api.save(null, 5, "LIC", "Smith", "1990", "John", "false", "1600");
+            Response response = api.save(null, 5, "LIC", "Smith", "1990", "John", "false", "1600", null);
 
             assertEquals(303, response.getStatus());
         }

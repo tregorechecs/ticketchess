@@ -1,8 +1,7 @@
 {{> platform/head}}
 <html>
   <body class="d-flex flex-column min-vh-100 bg-chess-overlay">
-    {{> platform/menubar}}
-    <main class="container flex-fill mt-3">
+    {{> platform/adminShellStart}}
       <nav aria-label="breadcrumb" class="admin-breadcrumb mb-3">
         <ol class="breadcrumb bg-body rounded px-3 py-2 mb-0">
           <li class="breadcrumb-item"><a href="{{contextPath}}/">{{#i18n}}breadcrumb.home{{/i18n}}</a></li>
@@ -106,7 +105,6 @@
             <th scope="col">{{#i18n}}payment.status{{/i18n}}</th>
             <th scope="col">{{#i18n}}payment.type{{/i18n}}</th>
             <th scope="col">{{#i18n}}payment.amount{{/i18n}}</th>
-            <th scope="col">{{#i18n}}payment.created{{/i18n}}</th>
             <th scope="col">{{#i18n}}payment.updated{{/i18n}}</th>
             <th scope="col">{{#i18n}}label.action{{/i18n}}</th>
           </tr>
@@ -121,8 +119,7 @@
               <td>{{#statusMessageKey}}{{#i18n}}{{statusMessageKey}}{{/i18n}}{{/statusMessageKey}}</td>
               <td>{{#typeMessageKey}}{{#i18n}}{{typeMessageKey}}{{/i18n}}{{/typeMessageKey}}{{#payment.donation}} · {{#i18n}}payment.nature.donation{{/i18n}}{{/payment.donation}}</td>
               <td>{{amountFormatted}}</td>
-              <td>{{createdAtText}}</td>
-              <td>{{updatedAtText}}</td>
+              <td class="text-nowrap text-body-secondary">{{#updatedAtText}}{{updatedAtText}}{{/updatedAtText}}</td>
               <td>
                 {{> payment/paymentRowActionsMenu}}
               </td>
@@ -130,14 +127,13 @@
           {{/paymentRows}}
           {{^paymentRows}}
             <tr>
-              <td colspan="10" class="text-center text-body-secondary">{{#i18n}}info.noPayment{{/i18n}}</td>
+              <td colspan="9" class="text-center text-body-secondary">{{#i18n}}info.noPayment{{/i18n}}</td>
             </tr>
           {{/paymentRows}}
         </tbody>
       </table>
       </div>
-    </main>
-    {{> platform/footer}}
+    {{> platform/adminShellEnd}}
     <script type="text/javascript">
       function normalizePaymentSortValue(value) {
         return (value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();

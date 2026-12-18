@@ -34,6 +34,8 @@ public class JteTemplateCoverageTest extends PlaywrightBaseTest {
 
         page.navigate(BASE_URL + "/auth-sim");
         page.waitForLoadState();
+        page.locator("a[href*='email=test%40test.com']").click();
+        page.waitForLoadState();
 
         String paymentPayerPath = createOwnedPaidPaymentPayerPath(page);
 
@@ -69,7 +71,7 @@ public class JteTemplateCoverageTest extends PlaywrightBaseTest {
         page.locator("#userEmail").fill("test@test.com");
         page.selectOption("#status", "PAID");
         page.selectOption("#type", "CASH");
-        page.locator("#amount").fill("10.00");
+        page.locator("#amountCents").fill("1000");
         page.locator("#paymentForm button[type='submit']").click();
         page.waitForURL("**/payment/*/edit");
         String url = page.url();
@@ -90,7 +92,7 @@ public class JteTemplateCoverageTest extends PlaywrightBaseTest {
         map.put("event/eventEdit.mustache (new)", "/event/new");
         map.put("event/myevents.mustache", "/event/my");
         map.put("event/eventStatistics.mustache", "/event/3/statistics");
-        map.put("event/statistics.mustache", "/statistics");
+        map.put("event/statistics.mustache", "/statistics"); // redirects to /dashboard
         map.put("event/eventMail.mustache", "/event/3/mail");
         map.put("event/eventgroup.mustache", "/eventgroup");
         map.put("event/eventgroupEdit.mustache", "/eventgroup/1");
@@ -132,6 +134,7 @@ public class JteTemplateCoverageTest extends PlaywrightBaseTest {
         map.put("platform/mentions.mustache", "/mentions");
         map.put("platform/error.mustache", "/admin/seasons/999999/edit");
 
+        map.put("auth/authsim.mustache", "/auth-sim");
         map.put("auth/loggedusers.mustache", "/logged-users");
         map.put("auth/logas.mustache", "/logas");
         map.put("auth/userauthorization.mustache", "/user-authorization");

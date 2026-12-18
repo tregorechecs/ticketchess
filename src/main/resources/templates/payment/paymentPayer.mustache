@@ -2,8 +2,7 @@
 <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
 <html>
 <body class="d-flex flex-column min-vh-100 bg-chess-overlay">
-{{> platform/menubar}}
-  <main class="container flex-fill py-4">
+{{> platform/adminShellStart}}
     <div class="bg-body p-4 rounded mx-auto" style="max-width: 32rem;">
       <h1 class="h4 mb-3">{{payerTitleText}}</h1>
       <p class="text-body-secondary">{{#i18n}}payment.payer.editIntro{{/i18n}}</p>
@@ -28,7 +27,6 @@
         </div>
       </form>
     </div>
-  </main>
-  {{> platform/footer}}
+  {{> platform/adminShellEnd}}
 </body>
 </html>

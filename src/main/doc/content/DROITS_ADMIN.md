@@ -62,8 +62,13 @@ Section affichée si (événements **ou** paiements actifs) **et** (`ARBITRE` **
 | Tous les événements | `/admin/events` | `ARBITRE` | Événements |
 | Inscriptions joueurs | `/playersubscription-admin` | `ARBITRE` | Événements |
 | Paiements | `/payment` | `TRESORIER` | Paiements |
-| Tableau de bord | `/dashboard` | `ARBITRE` | Événements |
-| Statistiques | `/statistics` | `TRESORIER` **ou** `ARBITRE` | Événements **ou** paiements |
+| Tableau de bord | `/dashboard` | `TRESORIER` **ou** `ARBITRE` | Événements **ou** paiements |
+
+Notes :
+
+- `/admin` redirige vers `/dashboard` pour les gestionnaires d’événements / paiements (page d’accueil admin).
+- `/statistics` redirige vers `/dashboard` (anciens liens).
+- Les files d’attente sont affichées sur `/dashboard` (plus sur `/playersubscription-admin`).
 
 ## Utilisateurs
 

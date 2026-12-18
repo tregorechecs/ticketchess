@@ -10,5 +10,7 @@ public enum EventOptionType {
     CADENCE,
     CLUB_REF,
     PAIRING,
-    POINTAGE
+    POINTAGE,
+    SCHOOL_DEPARTMENT,
+    SCHOOL_TYPE
 }

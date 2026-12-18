@@ -30,7 +30,7 @@ public final class PaymentMustacheEnricher {
 
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Payment payment : payments) {
-            rows.add(toListRow(payment, licences, names));
+            rows.add(toListRow(payment, licences, names, messages));
         }
         model.put("paymentRows", rows);
 
@@ -125,7 +125,7 @@ public final class PaymentMustacheEnricher {
     }
 
     private static Map<String, Object> toListRow(
-            Payment payment, Map<String, String> licences, Map<String, String> names) {
+            Payment payment, Map<String, String> licences, Map<String, String> names, Messages messages) {
         Map<String, Object> row = new HashMap<>();
         row.put("payment", payment);
         String id = payment.getId() != null ? String.valueOf(payment.getId()) : "";
@@ -137,19 +137,16 @@ public final class PaymentMustacheEnricher {
         if (payment.getType() != null) {
             row.put("typeMessageKey", "payment.type." + payment.getType());
         }
+        if (payment.getUpdatedAt() != null) {
+            row.put("updatedAtText", messages.formatDateTime(payment.getUpdatedAt()));
+        }
         Double amount = payment.getAmount();
         if (amount == null && payment.getAmountCents() != null) {
-            amount = payment.getAmountCents() / 100.0;
+            amount = payment.getAmountCents() / 100d;
         }
         row.put(
                 "amountFormatted",
                 amount != null ? String.format(Locale.FRANCE, "%.2f", amount) : "0,00");
-        if (payment.getCreatedAt() != null) {
-            row.put("createdAtText", payment.getCreatedAt().toString());
-        }
-        if (payment.getUpdatedAt() != null) {
-            row.put("updatedAtText", payment.getUpdatedAt().toString());
-        }
         return row;
     }
 

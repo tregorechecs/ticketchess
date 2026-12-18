@@ -2,14 +2,13 @@
 <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
 <html>
 <body class="d-flex flex-column min-vh-100 bg-chess-overlay">
-{{> platform/menubar}}
-    <div class="container flex-fill">
+{{> platform/adminShellStart}}
         <nav aria-label="breadcrumb" class="mb-3 mt-3">
             <ol class="breadcrumb bg-body rounded px-3 py-2 mb-0">
                 <li class="breadcrumb-item"><a href="{{contextPath}}/">{{#i18n}}breadcrumb.home{{/i18n}}</a></li>
                 <li class="breadcrumb-item"><a href="{{contextPath}}/admin">{{#i18n}}menu.admin{{/i18n}}</a></li>
                 <li class="breadcrumb-item"><a href="{{contextPath}}/admin/events">{{#i18n}}breadcrumb.events{{/i18n}}</a></li>
-                <li class="breadcrumb-item active" aria-current="page">{{#editMode}}{{#i18n}}eventgroup.editBreadcrumb{{/i18n}}{{else}}{{#i18n}}eventgroup.createBreadcrumb{{/i18n}}{{/editMode}}</li>
+                <li class="breadcrumb-item active" aria-current="page">{{#editMode}}{{#i18n}}eventgroup.editBreadcrumb{{/i18n}}{{/editMode}}{{^editMode}}{{#i18n}}eventgroup.createBreadcrumb{{/i18n}}{{/editMode}}</li>
             </ol>
         </nav>
         <div class="bg-body p-3 rounded mb-3">
@@ -83,7 +82,6 @@
             {{/editMode}}
          </div>
     </div>
-</div>
-{{> platform/footer}}
+{{> platform/adminShellEnd}}
 </body>
 </html>

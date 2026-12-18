@@ -338,7 +338,8 @@ public class EventApi {
 
             // Get player rating for this event type
             String ratingStr = "0";
-            if (event.getEventType() == com.github.gcolin.event.EventType.RAPID) {
+            if (event.getEventType() == com.github.gcolin.event.EventType.RAPID
+                    || event.getEventType() == com.github.gcolin.event.EventType.SCOLAIRE) {
                 ratingStr = player.getRapidRating() != null ? player.getRapidRating() : "0";
             } else if (event.getEventType() == com.github.gcolin.event.EventType.BLITZ) {
                 ratingStr = player.getBlitzRating() != null ? player.getBlitzRating() : "0";
@@ -614,6 +615,8 @@ public class EventApi {
             @FormParam("cadence") String cadence,
             @FormParam("pairing") String pairing,
             @FormParam("maxSubscriptions") String maxSubscriptions,
+            @FormParam("schoolDepartment") String schoolDepartment,
+            @FormParam("schoolType") String schoolType,
             @FormParam("pointage") String pointage) {
         if (descriptionOnly) {
             if (eventId != null) {
@@ -644,7 +647,9 @@ public class EventApi {
                     rondes,
                     cadence,
                     pairing,
-                    maxSubscriptions);
+                    maxSubscriptions,
+                    schoolDepartment,
+                    schoolType);
         }
         AppContext.get().caches().getEvent().invalidateAll();
         AppContext.get().caches().getAllEvents().invalidateAll();

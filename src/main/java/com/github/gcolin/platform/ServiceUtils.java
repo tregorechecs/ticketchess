@@ -23,6 +23,9 @@ public class ServiceUtils {
         if (player == null) {
             throw new WebApplicationException("Player not found", 400);
         }
+        if (event != null && event.getEventType() == com.github.gcolin.event.EventType.SCOLAIRE) {
+            return 0L;
+        }
         String title = player.getFideTitre();
         if (title != null && freeForTitle.contains(title)) {
             return 0L;

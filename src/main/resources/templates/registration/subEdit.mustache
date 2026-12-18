@@ -4,8 +4,7 @@
 <html>
 
 <body class="d-flex flex-column min-vh-100 bg-chess-overlay">
-{{> platform/menubar}}
-    <main class="container flex-fill mt-3">
+{{> platform/adminShellStart}}
     <div class="bg-body p-3 rounded mb-3">
     <div class="row justify-content-center mt-3">
         <form id="editForm" method="post" action="{{contextPath}}/event/{{sub.event.id}}/register/{{sub.id}}">
@@ -43,6 +42,24 @@
                 </label>
                 <input type="text" id="creationUser" name="creationUser" value="{{sub.creationUser}}" class="form-control" required>
             </div>
+
+            {{#eventIsScolaire}}
+            <div class="mb-3">
+                <label class="form-label" for="school-search">{{#i18n}}school.label{{/i18n}}</label>
+                <div class="school-search position-relative">
+                    <input type="text" id="school-search" class="form-control js-school-search"
+                           placeholder="{{#i18n}}school.search.placeholder{{/i18n}}"
+                           value="{{schoolLabel}}"
+                           data-target="schoolId"
+                           data-initial-label="{{schoolLabel}}"
+                           autocomplete="off"
+                           required/>
+                    <div class="js-school-results list-group position-absolute shadow d-none"
+                         style="z-index:1080; max-height:14rem; overflow:auto; top:100%; left:0; right:0;"></div>
+                    <input type="hidden" id="schoolId" name="schoolId" value="{{schoolIdValue}}" required/>
+                </div>
+            </div>
+            {{/eventIsScolaire}}
 
             <div class="mb-3">
                 <label class="form-label">{{#i18n}}sub.createdAt{{/i18n}}</label>
@@ -177,8 +194,131 @@
         }
     }
 </script>
+{{#eventIsScolaire}}
+<script>
+(function () {
+  var department = '{{schoolDepartmentValue}}';
+  var type = '{{schoolTypeValue}}';
+  var contextPath = '{{contextPath}}';
+  var timers = new WeakMap();
+  var activeResults = null;
+  var searchInput = document.getElementById('school-search');
+  var initialLabel = searchInput ? (searchInput.getAttribute('data-initial-label') || '') : '';
+  var initialSchoolId = document.getElementById('schoolId')
+    ? document.getElementById('schoolId').value
+    : '';
+
+  function hideResults(panel) {
+    if (!panel) return;
+    panel.classList.add('d-none');
+    panel.innerHTML = '';
+  }
+
+  function hideAllResults() {
+    document.querySelectorAll('.js-school-results').forEach(hideResults);
+    activeResults = null;
+  }
+
+  function resultsPanelFor(input) {
+    return input.closest('.school-search')
+      && input.closest('.school-search').querySelector('.js-school-results');
+  }
+
+  function selectSchool(input, hidden, row, panel) {
+    hidden.value = row.id;
+    input.value = row.label || (row.name + (row.commune ? ' — ' + row.commune : ''));
+    hideResults(panel);
+  }
+
+  function searchSchools(input) {
+    var q = input.value.trim();
+    var targetId = input.getAttribute('data-target');
+    var hidden = document.getElementById(targetId);
+    var panel = resultsPanelFor(input);
+    if (!hidden || !panel) return;
+    if (q === initialLabel && initialSchoolId) {
+      hidden.value = initialSchoolId;
+    } else {
+      hidden.value = '';
+    }
+    if (q.length < 2) {
+      hideResults(panel);
+      return;
+    }
+    var url = contextPath + '/school/search?q=' + encodeURIComponent(q)
+      + '&department=' + encodeURIComponent(department || '')
+      + '&type=' + encodeURIComponent(type || '')
+      + '&limit=20';
+    fetch(url, { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (rows) {
+        hideAllResults();
+        if (!Array.isArray(rows) || rows.length === 0) {
+          panel.innerHTML = '<div class="list-group-item list-group-item-light small text-body-secondary">{{#i18n}}school.search.none{{/i18n}}</div>';
+          panel.classList.remove('d-none');
+          activeResults = panel;
+          return;
+        }
+        panel.innerHTML = '';
+        rows.forEach(function (row) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'list-group-item list-group-item-action py-1 px-2 small text-start';
+          btn.textContent = row.label || row.name;
+          btn.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            selectSchool(input, hidden, row, panel);
+          });
+          panel.appendChild(btn);
+        });
+        panel.classList.remove('d-none');
+        activeResults = panel;
+      })
+      .catch(function () {
+        hideResults(panel);
+      });
+  }
+
+  document.querySelectorAll('.js-school-search').forEach(function (input) {
+    input.addEventListener('input', function () {
+      clearTimeout(timers.get(input));
+      timers.set(input, setTimeout(function () { searchSchools(input); }, 250));
+    });
+    input.addEventListener('focus', function () {
+      if (input.value.trim().length >= 2) {
+        searchSchools(input);
+      }
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        hideResults(resultsPanelFor(input));
+      }
+    });
+  });
+
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.school-search')) {
+      hideAllResults();
+    }
+  });
+
+  var form = document.getElementById('editForm');
+  if (form) {
+    form.addEventListener('submit', function (e) {
+      if (document.getElementById('toRemove').value === 'true') {
+        return;
+      }
+      var schoolInput = document.getElementById('schoolId');
+      if (schoolInput && (!schoolInput.value || schoolInput.value === '')) {
+        e.preventDefault();
+        alert('{{#i18n}}school.label{{/i18n}}');
+      }
+    });
+  }
+})();
+</script>
+{{/eventIsScolaire}}
     </div></div>
-    </main>
-{{> platform/footer}}
+    {{> platform/adminShellEnd}}
 </body>
 </html>

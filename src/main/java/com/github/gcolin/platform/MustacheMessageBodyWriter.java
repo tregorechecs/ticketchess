@@ -68,6 +68,7 @@ public class MustacheMessageBodyWriter implements MessageBodyWriter<MustacheHtml
         String bg = pageConfig.getBackgroundUrl();
         model.put("backgroundUrl", bg != null && !bg.isBlank() ? bg : "/assets/6.jpg");
         model.put("ribAvailable", ribService != null && ribService.exists());
+        AdminNavEnricher.enrich(model, user, pageConfig, request.getRequestURI(), request.getContextPath());
         if (user != null) {
             double eventDebt = user.getEventDebt();
             double membershipDebt = user.getMembershipDebt();

@@ -9,6 +9,8 @@ import com.github.gcolin.platform.plugin.RegistrationPlayerSource;
 import com.github.gcolin.auth.RequireRole;
 import com.github.gcolin.player.CustomPlayer;
 import com.github.gcolin.event.Event;
+import com.github.gcolin.event.EventOptionType;
+import com.github.gcolin.event.EventType;
 import com.github.gcolin.auth.RoleCode;
 import com.github.gcolin.registration.PlayerPendingSubscription;
 import com.github.gcolin.registration.PlayerSubscription;
@@ -211,15 +213,23 @@ public class EventRegisterApi {
     @POST
     @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
     @LoggedOnly
-    public Response registerSave(@PathParam("id") Integer eventId, @FormParam("nrffe") String nrffe) {
+    public Response registerSave(
+            @PathParam("id") Integer eventId,
+            @FormParam("nrffe") String nrffe,
+            @FormParam("schoolId") Integer schoolId) {
         if (nrffe == null || nrffe.isBlank()) {
             throw new WebApplicationException("nrffe is required", Response.Status.BAD_REQUEST);
         }
-        PlayerSubscription sub = RequestContext.require().registerService().registerPlayerToEvent(eventId, nrffe, RequestContext.require().loggedUser().getEmail());
+        Event event = RequestContext.require().eventDao().find(eventId);
+        Integer validatedSchoolId =
+                com.github.gcolin.school.SchoolRegistrationSupport.requireValidSchoolId(event, schoolId);
+        PlayerSubscription sub = RequestContext.require()
+                .registerService()
+                .registerPlayerToEvent(
+                        eventId, nrffe, RequestContext.require().loggedUser().getEmail(), validatedSchoolId);
         AppContext.get().caches().getEvent().invalidateAll();
         AppContext.get().caches().getDebtCache().invalidateAll();
         if (sub == null) {
-            Event event = RequestContext.require().eventDao().find(eventId);
             PlayerPendingSubscription pending = RequestContext.require().playerPendingSubscriptionDao().findByEventAndNrffe(event, nrffe);
             if (pending == null) {
                 throw new WebApplicationException(Status.CONFLICT);
@@ -261,6 +271,32 @@ public class EventRegisterApi {
         if (sub.getStatus() != null) {
             model.put("status", sub.getStatus().name());
         }
+        boolean scolaire = sub.getEvent() != null && sub.getEvent().getEventType() == EventType.SCOLAIRE;
+        model.put("eventIsScolaire", scolaire);
+        String schoolDepartment = "";
+        String schoolType = "";
+        if (scolaire && sub.getEvent().getId() != null) {
+            schoolDepartment = nullToEmpty(RequestContext.require()
+                    .eventOptionDao()
+                    .findOptionValue(sub.getEvent().getId(), EventOptionType.SCHOOL_DEPARTMENT));
+            schoolType = nullToEmpty(RequestContext.require()
+                    .eventOptionDao()
+                    .findOptionValue(sub.getEvent().getId(), EventOptionType.SCHOOL_TYPE));
+        }
+        model.put("schoolDepartmentValue", schoolDepartment);
+        model.put("schoolTypeValue", schoolType);
+        if (sub.getSchoolId() != null) {
+            model.put("schoolIdValue", sub.getSchoolId());
+            var school = RequestContext.require().schoolDao().find(sub.getSchoolId());
+            if (school != null) {
+                model.put("schoolLabel", school.displayLabel());
+            } else {
+                model.put("schoolLabel", "");
+            }
+        } else {
+            model.put("schoolIdValue", "");
+            model.put("schoolLabel", "");
+        }
         return new MustacheHtml(model, "registration/subEdit.mustache");
     }
 
@@ -277,7 +313,8 @@ public class EventRegisterApi {
             @FormParam("creationUser") String creationUser,
             @FormParam("nrFFE") String nrFFE,
             @FormParam("status") String status,
-            @FormParam("amountCents") Long amountCents) {
+            @FormParam("amountCents") Long amountCents,
+            @FormParam("schoolId") Integer schoolId) {
         if (toRemove.equals("true")) {
             PlayerSubscription removed = RequestContext.require().playerSubscriptionDao().findWithEvent(subId);
             RequestContext.require().playerSubscriptionOptionDao().removeByPlayerSubscription(subId);
@@ -295,15 +332,24 @@ public class EventRegisterApi {
         }
         PlayerSubscription prevSub = RequestContext.require().playerSubscriptionDao().find(subId);
 
+        Event targetEvent = RequestContext.require().eventDao().find(eventId);
+        Integer validatedSchoolId =
+                com.github.gcolin.school.SchoolRegistrationSupport.requireValidSchoolId(targetEvent, schoolId);
         PlayerSubscription sub = new PlayerSubscription();
         sub.setId(subId);
         sub.setNrFfe(nrFFE);
-        sub.setEvent(RequestContext.require().eventDao().find(eventId));
+        sub.setEvent(targetEvent);
         sub.setCreationUser(creationUser);
         sub.setStatus(PlayerSubscriptionStatus.valueOf(status));
         sub.setPayment(prevSub == null ? null : prevSub.getPayment());
         sub.setAmountCents(amountCents != null ? amountCents : (prevSub == null ? null : prevSub.getAmountCents()));
         sub.setAttendanceAt(prevSub == null ? null : prevSub.getAttendanceAt());
+        sub.setSchoolId(validatedSchoolId != null
+                ? validatedSchoolId
+                : (prevSub == null ? null : prevSub.getSchoolId()));
+        if (sub.getSchoolId() != null && nrFFE != null && !nrFFE.isBlank()) {
+            RequestContext.require().licenceSchoolDao().upsert(nrFFE, sub.getSchoolId());
+        }
 
         PlayerSubscription prevSubDetached = RequestContext.require().playerSubscriptionDao().detach(prevSub);
         RequestContext.require().playerSubscriptionDao().merge(sub);
@@ -370,5 +416,9 @@ public class EventRegisterApi {
                 .path(eventId.toString())
                 .build();
         return Response.seeOther(uri).build();
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 }

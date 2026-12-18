@@ -56,7 +56,7 @@ public final class EventCollectionMustacheEnricher {
         List<Map<String, Object>> linkedEvents = new ArrayList<>();
         if (eventCollection.getEvents() != null) {
             for (Event event : eventCollection.getEvents()) {
-                linkedEvents.add(StatisticsMustacheEnricher.collectionEventRow(event));
+                linkedEvents.add(StatisticsMustacheEnricher.collectionEventRow(event, messages));
             }
         }
         model.put("linkedEvents", linkedEvents);

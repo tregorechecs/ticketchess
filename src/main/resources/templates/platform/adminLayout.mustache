@@ -1,8 +1,7 @@
 {{> platform/head}}
 <html>
   <body class="d-flex flex-column min-vh-100 bg-chess-overlay">
-    {{> platform/menubar}}
-    <main class="container flex-fill mt-3">
+    {{> platform/adminShellStart}}
       {{#adminHub}}
         {{> platform/adminBreadcrumb}}
       {{/adminHub}}
@@ -13,8 +12,7 @@
       {{/adminHub}}
       {{{alerts}}}
       {{{content}}}
-    </main>
-    {{> platform/footer}}
+    {{> platform/adminShellEnd}}
     {{{scripts}}}
   </body>
 </html>

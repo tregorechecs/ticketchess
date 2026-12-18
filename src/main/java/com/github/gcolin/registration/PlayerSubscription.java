@@ -25,6 +25,8 @@ public class PlayerSubscription extends TimedEntity {
 
     private LocalDateTime attendanceAt;
 
+    private Integer schoolId;
+
     private DisplayPlayer player;
 
     // Constructeurs
@@ -101,5 +103,13 @@ public class PlayerSubscription extends TimedEntity {
 
     public void setAttendanceAt(LocalDateTime attendanceAt) {
         this.attendanceAt = attendanceAt;
+    }
+
+    public Integer getSchoolId() {
+        return schoolId;
+    }
+
+    public void setSchoolId(Integer schoolId) {
+        this.schoolId = schoolId;
     }
 }

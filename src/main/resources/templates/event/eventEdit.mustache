@@ -5,8 +5,7 @@
 
 
 <body class="d-flex flex-column min-vh-100 bg-chess-overlay">
-{{> platform/menubar}}
-    <div class="container flex-fill">
+{{> platform/adminShellStart}}
         <nav aria-label="breadcrumb" class="mb-3">
             <ol class="breadcrumb bg-body rounded px-3 py-2 mb-0">
                 <li class="breadcrumb-item"><a href="{{contextPath}}/">{{#i18n}}breadcrumb.home{{/i18n}}</a></li>
@@ -118,9 +117,33 @@
                                 <option value="STANDARD"{{#eventTypeIsSTANDARD}} selected{{/eventTypeIsSTANDARD}}>{{#i18n}}type.STANDARD{{/i18n}}</option>
                                 <option value="RAPID"{{#eventTypeIsRAPID}} selected{{/eventTypeIsRAPID}}>{{#i18n}}type.RAPID{{/i18n}}</option>
                                 <option value="BLITZ"{{#eventTypeIsBLITZ}} selected{{/eventTypeIsBLITZ}}>{{#i18n}}type.BLITZ{{/i18n}}</option>
+                                <option value="SCOLAIRE"{{#eventTypeIsSCOLAIRE}} selected{{/eventTypeIsSCOLAIRE}}>{{#i18n}}type.SCOLAIRE{{/i18n}}</option>
                             </select>
                         </div>
 
+                        <div id="schoolFilters" class="row{{^eventTypeIsSCOLAIRE}} d-none{{/eventTypeIsSCOLAIRE}}">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label" for="event_school_department">{{#i18n}}event.schoolDepartment{{/i18n}}</label>
+                                <select id="event_school_department" name="schoolDepartment" class="form-select">
+                                    <option value="">{{#i18n}}school.admin.chooseDepartment{{/i18n}}</option>
+                                    {{#schoolDepartments}}
+                                    <option value="{{code}}"{{#selected}} selected{{/selected}}>{{label}}</option>
+                                    {{/schoolDepartments}}
+                                </select>
+                                <div id="eventSchoolDeptStatus" class="form-text text-body-secondary d-none" aria-live="polite"></div>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label" for="event_school_type">{{#i18n}}event.schoolType{{/i18n}}</label>
+                                <select id="event_school_type" name="schoolType" class="form-select">
+                                    <option value="">—</option>
+                                    <option value="Ecole"{{#schoolTypeIsEcole}} selected{{/schoolTypeIsEcole}}>{{#i18n}}school.type.Ecole{{/i18n}}</option>
+                                    <option value="College"{{#schoolTypeIsCollege}} selected{{/schoolTypeIsCollege}}>{{#i18n}}school.type.College{{/i18n}}</option>
+                                    <option value="Lycee"{{#schoolTypeIsLycee}} selected{{/schoolTypeIsLycee}}>{{#i18n}}school.type.Lycee{{/i18n}}</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="eventPriceFields" class="{{#eventTypeIsSCOLAIRE}}d-none{{/eventTypeIsSCOLAIRE}}">
                         <div class="mb-3">
                             <label class="form-label">{{#i18n}}event.price{{/i18n}}</label>
                             <input id="event_price" type="number" step="0.01" name="price"
@@ -131,6 +154,10 @@
                             <label class="form-label">{{#i18n}}event.youngPrice{{/i18n}}</label>
                             <input id="event_price_young" type="number" step="0.01" name="youngprice"
                                    class="form-control" value="{{youngPriceValue}}" required>
+                        </div>
+                        </div>
+                        <div id="eventPriceScolaireHint" class="alert alert-info{{^eventTypeIsSCOLAIRE}} d-none{{/eventTypeIsSCOLAIRE}}" role="alert">
+                            {{#i18n}}event.scolaireFree{{/i18n}}
                         </div>
 
                         <!-- Event Status -->
@@ -304,8 +331,7 @@
             {{/eventHasId}}
          </div>
     </div>
-</div>
-{{> platform/footer}}
+{{> platform/adminShellEnd}}
 {{#readOnly}}
 <script>
 document.querySelectorAll('.js-event-edit-form input, .js-event-edit-form select, .js-event-edit-form textarea, .js-event-edit-form button').forEach(function (el) {
@@ -313,6 +339,95 @@ document.querySelectorAll('.js-event-edit-form input, .js-event-edit-form select
 });
 </script>
 {{/readOnly}}
+<script>
+(function () {
+  var typeEl = document.getElementById('event_type');
+  if (!typeEl) {
+    return;
+  }
+  var filtersEl = document.getElementById('schoolFilters');
+  var priceFields = document.getElementById('eventPriceFields');
+  var priceHint = document.getElementById('eventPriceScolaireHint');
+  var priceInput = document.getElementById('event_price');
+  var youngPriceInput = document.getElementById('event_price_young');
+  function setHidden(el, hidden) {
+    if (!el) {
+      return;
+    }
+    el.classList.toggle('d-none', hidden);
+    el.hidden = hidden;
+  }
+  function syncPriceInput(input, scolaire) {
+    if (!input) {
+      return;
+    }
+    if (scolaire) {
+      input.value = '0';
+      input.required = false;
+      input.setAttribute('aria-hidden', 'true');
+      var row = input.closest('.mb-3');
+      if (row) {
+        row.classList.add('d-none');
+        row.hidden = true;
+      }
+    } else {
+      input.required = true;
+      input.removeAttribute('aria-hidden');
+      var row = input.closest('.mb-3');
+      if (row) {
+        row.classList.remove('d-none');
+        row.hidden = false;
+      }
+    }
+  }
+  function syncSchoolFilters() {
+    var scolaire = typeEl.value === 'SCOLAIRE';
+    setHidden(filtersEl, !scolaire);
+    setHidden(priceFields, scolaire);
+    setHidden(priceHint, !scolaire);
+    syncPriceInput(priceInput, scolaire);
+    syncPriceInput(youngPriceInput, scolaire);
+  }
+  typeEl.addEventListener('change', syncSchoolFilters);
+  syncSchoolFilters();
+
+  var deptEl = document.getElementById('event_school_department');
+  var deptStatus = document.getElementById('eventSchoolDeptStatus');
+  function setDeptStatus(text) {
+    if (!deptStatus) return;
+    deptStatus.textContent = text || '';
+    deptStatus.classList.toggle('d-none', !text);
+  }
+  function ensureDepartmentSchools() {
+    if (!deptEl || !deptEl.value || typeEl.value !== 'SCOLAIRE') return;
+    var dept = deptEl.value;
+    setDeptStatus("{{#i18n}}school.admin.importingDepartment{{/i18n}}".replace('{0}', dept));
+    deptEl.disabled = true;
+    fetch('{{contextPath}}/school/ensure-department?department=' + encodeURIComponent(dept), {
+      method: 'POST'
+    }).then(function (r) {
+      if (!r.ok) throw new Error('ensure failed');
+      return r.json();
+    }).then(function (data) {
+      deptEl.disabled = false;
+      if (data.fetched) {
+        setDeptStatus("{{#i18n}}school.admin.imported{{/i18n}} " + data.imported + ' / ' + data.total);
+      } else {
+        setDeptStatus(data.total + " {{#i18n}}school.admin.title{{/i18n}}");
+      }
+    }).catch(function () {
+      deptEl.disabled = false;
+      setDeptStatus("{{#i18n}}school.admin.error.failed{{/i18n}}");
+    });
+  }
+  if (deptEl) {
+    deptEl.addEventListener('change', ensureDepartmentSchools);
+    if (typeEl.value === 'SCOLAIRE' && deptEl.value) {
+      ensureDepartmentSchools();
+    }
+  }
+})();
+</script>
 {{#eventHasId}}
 <script>
 (function () {

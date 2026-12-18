@@ -74,6 +74,7 @@ public final class StatisticsMustacheEnricher {
         long totalPaymentsCents = toLong(model.get("totalPayments"));
         long unpaidCents = toLong(model.get("unpaidPlayerSubscriptions"));
         model.put("totalPaymentsFormatted", formatEuro(ServiceUtils.toEuros(totalPaymentsCents)));
+        model.put("unpaidToCollectFormatted", formatEuro(ServiceUtils.toEuros(unpaidCents)));
         model.put(
                 "totalWithUnpaidFormatted",
                 formatEuro(ServiceUtils.toEuros(totalPaymentsCents + unpaidCents)));
@@ -84,7 +85,7 @@ public final class StatisticsMustacheEnricher {
         if (closest != null) {
             for (Object item : closest) {
                 if (item instanceof Event event) {
-                    closestRows.add(eventSummary(event));
+                    closestRows.add(eventSummary(event, messages));
                 }
             }
         }
@@ -96,11 +97,11 @@ public final class StatisticsMustacheEnricher {
         if (top != null) {
             for (Object item : top) {
                 if (item instanceof Object[] pair && pair.length >= 2 && pair[0] instanceof Event event) {
-                    Map<String, Object> row = eventSummary(event);
+                    Map<String, Object> row = eventSummary(event, messages);
                     row.put("participantCount", pair[1] instanceof Number n ? n.longValue() : 0L);
                     topRows.add(row);
                 } else if (item instanceof Event event) {
-                    topRows.add(eventSummary(event));
+                    topRows.add(eventSummary(event, messages));
                 }
             }
         }
@@ -110,6 +111,19 @@ public final class StatisticsMustacheEnricher {
         model.put("topEventsCountText", messages.get("statistics.topEventsCount", topRows.size()));
         model.put("closestEventsEmpty", closestRows.isEmpty());
         model.put("topEventsEmpty", topRows.isEmpty());
+
+        enrichSubscriptionCount(model, messages, "subsWithoutPayment", "subsWithoutPaymentCountText", "dashboard.subsNoPaymentCount");
+        enrichSubscriptionCount(model, messages, "cancelledSubs", "cancelledSubsCountText", "dashboard.cancelledSubsCount");
+        enrichSubscriptionCount(model, messages, "notPaidSubs", "notPaidSubsCountText", "dashboard.unpaidSubsCount");
+        enrichSubscriptionCount(model, messages, "pendingRows", "pendingRowCountText", "playersub.pendingCounts");
+    }
+
+    private static void enrichSubscriptionCount(
+            Map<String, Object> model, Messages messages, String listKey, String textKey, String messageKey) {
+        Object value = model.get(listKey);
+        int count = value instanceof java.util.Collection<?> collection ? collection.size() : 0;
+        model.put(textKey, messages.get(messageKey, count));
+        model.put(listKey + "Empty", count == 0);
     }
 
     @SuppressWarnings("unchecked")
@@ -173,7 +187,7 @@ public final class StatisticsMustacheEnricher {
         model.put(rowsKey, rows);
     }
 
-    public static Map<String, Object> eventSummary(Event event) {
+    public static Map<String, Object> eventSummary(Event event, Messages messages) {
         Map<String, Object> row = new HashMap<>();
         if (event == null) {
             return row;
@@ -181,14 +195,14 @@ public final class StatisticsMustacheEnricher {
         row.put("id", event.getId());
         row.put("name", event.getName() != null ? event.getName() : "");
         if (event.getStartDate() != null) {
-            row.put("startDateText", String.valueOf(event.getStartDate()));
+            row.put("startDateText", messages.formatDate(event.getStartDate()));
             row.put("hasStartDate", true);
         } else {
             row.put("startDateText", "");
             row.put("hasStartDate", false);
         }
         if (event.getEndDate() != null) {
-            row.put("endDateText", String.valueOf(event.getEndDate()));
+            row.put("endDateText", messages.formatDate(event.getEndDate()));
             row.put("hasEndDate", true);
         } else {
             row.put("endDateText", "");
@@ -198,10 +212,10 @@ public final class StatisticsMustacheEnricher {
         return row;
     }
 
-    public static Map<String, Object> collectionEventRow(Event event) {
-        Map<String, Object> row = eventSummary(event);
-        if (event != null && event.getStartDateAsDate() != null) {
-            row.put("startDateText", event.getStartDateAsDate().toString());
+    public static Map<String, Object> collectionEventRow(Event event, Messages messages) {
+        Map<String, Object> row = eventSummary(event, messages);
+        if (event != null && event.getStartDate() != null) {
+            row.put("startDateText", messages.formatDate(event.getStartDate()));
             row.put("hasStartDate", true);
         }
         if (event != null && event.getStatus() != null) {

@@ -27,6 +27,7 @@ public class RegisterPendingQueueTest extends PlaywrightBaseTest {
         Locator loginButton = page.locator("#googleauth2");
         assertTrue(loginButton.isVisible());
         loginButton.click();
+        completeAuthSimLogin(page);
 
         navigateToEventEdit(page, EVENT_ID);
 

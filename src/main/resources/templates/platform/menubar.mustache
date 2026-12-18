@@ -16,54 +16,52 @@
             aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation">
             <span class="navbar-toggler-icon"></span>
         </button>
-        <div class="collapse navbar-collapse" id="navbarCollapse">
-            <ul class="navbar-nav me-auto mb-2 mb-md-0">
-                {{#pageConfig.eventsEnabled}}
-                <li class="nav-item">
-                    <a id="events" class="nav-link {{#eventsActive}}active{{/eventsActive}}" aria-current="page" href="{{contextPath}}/event">{{#i18n}}menu.events{{/i18n}}</a>
-                </li>
-                {{#user.logged}}
-                <li class="nav-item">
-                    <a id="myevents" class="nav-link {{#myeventsActive}}active{{/myeventsActive}}" href="{{contextPath}}/event/my">{{#i18n}}menu.myevents{{/i18n}}
-                        {{#hasEventDebt}}
-                            <span class="badge bg-warning text-dark">{{eventDebtFormatted}} {{#i18n}}info.topaid{{/i18n}}</span>
-                        {{/hasEventDebt}}
-                    </a>
-                </li>
-                {{/user.logged}}
-                {{/pageConfig.eventsEnabled}}
-                {{#user.logged}}
-                {{#user.canSeeAdminMenu}}
-                    <ul class="navbar-nav">
-                        <li class="nav-item">
-                            <a id="admin" class="nav-link {{#adminActive}}active{{/adminActive}}" href="{{contextPath}}/admin">
-                                {{#i18n}}menu.admin{{/i18n}}
-                            </a>
-                        </li>
-                    </ul>
-                {{/user.canSeeAdminMenu}}
-                {{/user.logged}}
-            </ul>
+        <div class="collapse navbar-collapse justify-content-end" id="navbarCollapse">
             {{#user.logged}}
                 <ul class="navbar-nav">
-                    {{#pageConfig.clubRegisterEnabled}}
-                    <li class="nav-item me-2">
-                        <a id="registerNav" class="nav-link {{#clubregisterActive}}active{{/clubregisterActive}}" href="{{contextPath}}/club-register">
-                            {{#i18n}}action.myMembership{{/i18n}}
+                    <li class="nav-item dropdown navbar-user-menu">
+                        <a class="nav-link dropdown-toggle d-none d-md-block" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-person-circle"></i> {{user.username}}
+                            {{#hasEventDebt}}
+                                <span class="badge bg-warning text-dark">{{eventDebtFormatted}}</span>
+                            {{/hasEventDebt}}
                             {{#hasMembershipDebt}}
-                                <span class="badge bg-warning text-dark">{{membershipDebtFormatted}} {{#i18n}}info.topaid{{/i18n}}</span>
+                                <span class="badge bg-warning text-dark">{{membershipDebtFormatted}}</span>
                             {{/hasMembershipDebt}}
                         </a>
-                    </li>
-                    {{/pageConfig.clubRegisterEnabled}}
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="bi bi-person-circle"></i> {{user.username}}
-                        </a>
                         <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdown">
+                            {{#user.canSeeAdminMenu}}
+                            <li>
+                                <a id="admin" class="dropdown-item {{#adminActive}}active{{/adminActive}}" href="{{contextPath}}/admin">
+                                    {{#i18n}}menu.admin{{/i18n}}
+                                </a>
+                            </li>
+                            {{/user.canSeeAdminMenu}}
+                            {{#pageConfig.eventsEnabled}}
+                            <li>
+                                <a id="myevents" class="dropdown-item {{#myeventsActive}}active{{/myeventsActive}}" href="{{contextPath}}/event/my">
+                                    {{#i18n}}menu.myevents{{/i18n}}
+                                    {{#hasEventDebt}}
+                                        <span class="badge bg-warning text-dark">{{eventDebtFormatted}} {{#i18n}}info.topaid{{/i18n}}</span>
+                                    {{/hasEventDebt}}
+                                </a>
+                            </li>
+                            {{/pageConfig.eventsEnabled}}
+                            {{#pageConfig.clubRegisterEnabled}}
+                            <li>
+                                <a id="registerNav" class="dropdown-item {{#clubregisterActive}}active{{/clubregisterActive}}" href="{{contextPath}}/club-register">
+                                    {{#i18n}}action.myMembership{{/i18n}}
+                                    {{#hasMembershipDebt}}
+                                        <span class="badge bg-warning text-dark">{{membershipDebtFormatted}} {{#i18n}}info.topaid{{/i18n}}</span>
+                                    {{/hasMembershipDebt}}
+                                </a>
+                            </li>
+                            {{/pageConfig.clubRegisterEnabled}}
                             {{#pageConfig.accountUrl}}
+                            <li><hr class="dropdown-divider"></li>
                             <li><a id="account" class="dropdown-item" href="{{pageConfig.accountUrl}}">{{#i18n}}menu.account{{/i18n}}</a></li>
                             {{/pageConfig.accountUrl}}
+                            <li><hr class="dropdown-divider"></li>
                             <li><a id="logout" class="dropdown-item" href="{{contextPath}}/logout">{{#i18n}}menu.disconnect{{/i18n}}</a></li>
                         </ul>
                     </li>
@@ -86,4 +84,3 @@
         </div>
     </div>
 </nav>
-

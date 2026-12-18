@@ -1,14 +1,13 @@
 {{> platform/head}}
 <html>
   <body class="d-flex flex-column min-vh-100 bg-chess-overlay">
-    {{> platform/menubar}}
-    <main class="container flex-fill mt-3">
+    {{> platform/adminShellStart}}
       <nav aria-label="breadcrumb" class="mb-3 mt-3">
         <ol class="breadcrumb bg-body rounded px-3 py-2 mb-0">
           <li class="breadcrumb-item"><a href="{{contextPath}}/">{{#i18n}}breadcrumb.home{{/i18n}}</a></li>
           <li class="breadcrumb-item"><a href="{{contextPath}}/admin">{{#i18n}}menu.admin{{/i18n}}</a></li>
           <li class="breadcrumb-item"><a href="{{contextPath}}/admin/events">{{#i18n}}breadcrumb.events{{/i18n}}</a></li>
-          <li class="breadcrumb-item active" aria-current="page">{{#createMode}}{{#i18n}}eventcollection.createBreadcrumb{{/i18n}}{{else}}{{#i18n}}eventcollection.editBreadcrumb{{/i18n}}{{/createMode}}</li>
+          <li class="breadcrumb-item active" aria-current="page">{{#createMode}}{{#i18n}}eventcollection.createBreadcrumb{{/i18n}}{{/createMode}}{{^createMode}}{{#i18n}}eventcollection.editBreadcrumb{{/i18n}}{{/createMode}}</li>
         </ol>
       </nav>
 
@@ -25,7 +24,7 @@
       <div class="card mb-3">
         <div class="card-body">
           <form method="post" action="{{contextPath}}/eventcollection" class="row g-2 align-items-end">
-            <input type="hidden" name="action" value="{{#createMode}}create{{else}}update{{/createMode}}">
+            <input type="hidden" name="action" value="{{#createMode}}create{{/createMode}}{{^createMode}}update{{/createMode}}">
             {{^createMode}}<input type="hidden" name="id" value="{{eventCollection.id}}">{{/createMode}}
             <div class="col-12 col-md-8 col-lg-6">
               <label class="form-label" for="eventcollection_name">{{#i18n}}event.name{{/i18n}}</label>
@@ -36,7 +35,7 @@
               <input id="eventcollection_maxsubscribe" type="text" inputmode="numeric" pattern="[0-9]*" name="maxSubscribe" value="{{maxSubscribeInputValue}}" placeholder="{{#i18n}}eventcollection.maxSubscribe.placeholder{{/i18n}}" class="form-control">
             </div>
             <div class="col-12 col-md-auto">
-              <button type="submit" class="btn btn-primary">{{#createMode}}{{#i18n}}action.createGeneric{{/i18n}}{{else}}{{#i18n}}action.save{{/i18n}}{{/createMode}}</button>
+              <button type="submit" class="btn btn-primary">{{#createMode}}{{#i18n}}action.createGeneric{{/i18n}}{{/createMode}}{{^createMode}}{{#i18n}}action.save{{/i18n}}{{/createMode}}</button>
             </div>
           </form>
           {{^createMode}}
@@ -94,7 +93,6 @@
         </div>
       </div>
       {{/hasLinkedEvents}}{{/createMode}}
-    </main>
-    {{> platform/footer}}
+    {{> platform/adminShellEnd}}
   </body>
 </html>

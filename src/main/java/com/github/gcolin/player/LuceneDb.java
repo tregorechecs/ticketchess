@@ -4,13 +4,8 @@ import com.github.gcolin.platform.Config;
 import com.github.gcolin.player.Club;
 import com.github.gcolin.player.ManualPlayerEntry;
 import com.github.gcolin.player.Player;
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,7 +15,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -45,11 +39,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class LuceneDb {
-
-    /** Enough for FFE+FIDE rebuild with a 32 MB Lucene RAM buffer; keep low for Pi hosts. */
-    static final String INDEXER_HEAP = "-Xmx384m";
-    private static final long INDEXER_TIMEOUT_MINUTES = 30;
-    private static final int INDEXER_OUTPUT_CAP = 64_000;
 
     private IndexSearcher searcher;
     private Analyzer analyzer;
@@ -125,16 +114,16 @@ public class LuceneDb {
         }
 
         if (refresh || !indexExistsOnDisk()) {
-            rebuildIndexOutOfProcess();
+            rebuildIndexInProcess();
         }
 
         directory = FSDirectory.open(Paths.get(dir.getAbsolutePath()));
         try {
             openForRead();
         } catch (IOException e) {
-            logger.warn("cannot open lucene, rebuilding index out of process", e);
+            logger.warn("cannot open lucene, rebuilding index in process", e);
             closeDirectoryQuietly();
-            rebuildIndexOutOfProcess();
+            rebuildIndexInProcess();
             directory = FSDirectory.open(Paths.get(dir.getAbsolutePath()));
             openForRead();
         }
@@ -149,87 +138,9 @@ public class LuceneDb {
         }
     }
 
-    private void rebuildIndexOutOfProcess() throws IOException {
-        Path javaBin = resolveJavaBinary();
-        Path jar = resolveApplicationJar();
-        String configDir = config != null ? config.getConfigDir() : System.getProperty("CONFIG_DIR", ".");
-
-        ProcessBuilder pb = new ProcessBuilder(
-                javaBin.toString(),
-                INDEXER_HEAP,
-                "-DCONFIG_DIR=" + configDir,
-                "-jar",
-                jar.toString(),
-                LuceneIndexBuilder.REBUILD_ARG);
-        pb.environment().put("CONFIG_DIR", configDir);
-        pb.redirectErrorStream(true);
-        logger.info("Starting Lucene indexer: {} {} -jar {} {}", javaBin, INDEXER_HEAP, jar, LuceneIndexBuilder.REBUILD_ARG);
-
-        Process process = pb.start();
-        StringBuilder output = new StringBuilder();
-        try {
-            try (BufferedReader reader =
-                    new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    logger.info("[lucene-indexer] {}", line);
-                    if (output.length() < INDEXER_OUTPUT_CAP) {
-                        output.append(line).append('\n');
-                    }
-                }
-            }
-            boolean finished = process.waitFor(INDEXER_TIMEOUT_MINUTES, TimeUnit.MINUTES);
-            if (!finished) {
-                process.destroyForcibly();
-                throw new IOException("Lucene indexer timed out after " + INDEXER_TIMEOUT_MINUTES + " minutes");
-            }
-            int exit = process.exitValue();
-            if (exit != 0) {
-                throw new IOException("Lucene indexer failed with exit " + exit + ":\n" + output);
-            }
-        } catch (InterruptedException e) {
-            process.destroyForcibly();
-            Thread.currentThread().interrupt();
-            throw new IOException("Interrupted while waiting for Lucene indexer", e);
-        }
-    }
-
-    static Path resolveJavaBinary() {
-        String javaHome = System.getProperty("java.home");
-        Path bin = Path.of(javaHome, "bin", isWindows() ? "java.exe" : "java");
-        if (Files.isExecutable(bin) || Files.exists(bin)) {
-            return bin;
-        }
-        return Path.of("java");
-    }
-
-    static Path resolveApplicationJar() throws IOException {
-        URL location = LuceneDb.class.getProtectionDomain().getCodeSource().getLocation();
-        if (location != null) {
-            try {
-                URI uri = location.toURI();
-                Path path = Paths.get(uri);
-                if (Files.isRegularFile(path) && path.getFileName().toString().endsWith(".jar")) {
-                    return path.toAbsolutePath().normalize();
-                }
-            } catch (URISyntaxException | IllegalArgumentException e) {
-                loggerFallback(e);
-            }
-        }
-        Path fallback = Path.of("/app/app.jar");
-        if (Files.isRegularFile(fallback)) {
-            return fallback;
-        }
-        throw new IOException("Cannot locate application jar for Lucene indexer (looked at code source and /app/app.jar)");
-    }
-
-    private static void loggerFallback(Exception e) {
-        LoggerFactory.getLogger(LuceneDb.class).debug("Cannot resolve jar from code source", e);
-    }
-
-    private static boolean isWindows() {
-        String os = System.getProperty("os.name", "");
-        return os.toLowerCase().contains("win");
+    private void rebuildIndexInProcess() throws IOException {
+        logger.info("Building Lucene index in process");
+        LuceneIndexBuilder.rebuild(config);
     }
 
     private void openForRead() throws IOException {

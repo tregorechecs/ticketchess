@@ -1,6 +1,7 @@
 package com.github.gcolin.platform;
 
 import com.github.gcolin.auth.ActiveLoggedUsers;
+import com.github.gcolin.auth.AuthSimUsers;
 import com.github.gcolin.desk.EventDeskHub;
 import com.github.gcolin.desk.EventDeskService;
 import com.github.gcolin.platform.plugin.FeatureModule;
@@ -45,6 +46,7 @@ public final class AppContext {
     private LuceneDb luceneDb;
     private OrganisationResolver organisationResolver;
     private ActiveLoggedUsers activeLoggedUsers;
+    private AuthSimUsers authSimUsers;
     private EventDeskHub eventDeskHub;
     private EventDeskService eventDeskService;
     private LogoService logoService;
@@ -107,6 +109,7 @@ public final class AppContext {
             app.organisationResolver = new OrganisationResolver();
 
             app.activeLoggedUsers = new ActiveLoggedUsers();
+            app.authSimUsers = new AuthSimUsers();
 
             app.logoService = new LogoService();
             app.logoService.setConfig(app.config);
@@ -255,6 +258,10 @@ public final class AppContext {
         this.activeLoggedUsers = activeLoggedUsers;
     }
 
+    public void setAuthSimUsers(AuthSimUsers authSimUsers) {
+        this.authSimUsers = authSimUsers;
+    }
+
     public void setEventDeskHub(EventDeskHub eventDeskHub) {
         this.eventDeskHub = eventDeskHub;
     }
@@ -347,6 +354,10 @@ public final class AppContext {
 
     public ActiveLoggedUsers activeLoggedUsers() {
         return activeLoggedUsers;
+    }
+
+    public AuthSimUsers authSimUsers() {
+        return authSimUsers;
     }
 
     public EventDeskHub eventDeskHub() {

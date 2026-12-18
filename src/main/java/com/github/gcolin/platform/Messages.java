@@ -31,6 +31,15 @@ public class Messages {
         return formatDate(dateTime.toLocalDate());
     }
 
+    public String formatDateTime(LocalDateTime dateTime) {
+        if (dateTime == null) {
+            return "";
+        }
+        return DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+                .withLocale(locale)
+                .format(dateTime);
+    }
+
     public String formatDate(LocalDate date) {
         if (date == null) {
             return "";

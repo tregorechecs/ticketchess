@@ -1,0 +1,176 @@
+{{> platform/head}}
+<html>
+  <body class="d-flex flex-column min-vh-100 bg-chess-overlay">
+    {{> platform/adminShellStart}}
+      <nav aria-label="breadcrumb" class="admin-breadcrumb mb-3">
+        <ol class="breadcrumb bg-body rounded px-3 py-2 mb-0">
+          <li class="breadcrumb-item"><a href="{{contextPath}}/">{{#i18n}}breadcrumb.home{{/i18n}}</a></li>
+          <li class="breadcrumb-item"><a href="{{contextPath}}/admin">{{#i18n}}menu.admin{{/i18n}}</a></li>
+          <li class="breadcrumb-item active" aria-current="page">{{#i18n}}school.admin.title{{/i18n}}</li>
+        </ol>
+      </nav>
+
+      {{#imported}}
+      <div class="alert alert-success mb-3" role="status">{{#i18n}}school.admin.imported{{/i18n}} {{imported}}</div>
+      {{/imported}}
+      {{#importEmpty}}
+      <div class="alert alert-warning mb-3" role="status">{{#i18n}}school.admin.importEmpty{{/i18n}}</div>
+      {{/importEmpty}}
+      {{#importErrorIsMissingColumns}}
+      <div class="alert alert-danger mb-3" role="alert">{{#i18n}}school.admin.error.missingColumns{{/i18n}}</div>
+      {{/importErrorIsMissingColumns}}
+      {{#importErrorIsFailed}}
+      <div class="alert alert-danger mb-3" role="alert">{{#i18n}}school.admin.error.failed{{/i18n}}</div>
+      {{/importErrorIsFailed}}
+
+      <div class="admin-table-panel mb-4">
+        <h1 class="h3 mb-1">{{#i18n}}school.admin.title{{/i18n}}</h1>
+        <p class="text-body-secondary mb-3">{{schoolCount}} {{#i18n}}school.admin.title{{/i18n}}{{#selectedDepartment}} ({{selectedDepartment}}){{/selectedDepartment}}</p>
+
+        <div class="alert alert-info mb-4" role="note">
+          <p class="mb-2 fw-semibold">{{#i18n}}school.admin.help.title{{/i18n}}</p>
+          <p class="mb-2">{{#i18n}}school.admin.help.intro{{/i18n}}</p>
+          <ol class="mb-2 ps-3">
+            <li>{{#i18n}}school.admin.help.step1{{/i18n}}</li>
+            <li>{{#i18n}}school.admin.help.step2{{/i18n}}</li>
+            <li>{{#i18n}}school.admin.help.step3{{/i18n}}</li>
+          </ol>
+          <p class="mb-0">{{#i18n}}school.admin.help.filters{{/i18n}}</p>
+        </div>
+
+        <div class="mb-4">
+          <label class="form-label" for="schoolDepartment">{{#i18n}}event.schoolDepartment{{/i18n}}</label>
+          <div class="d-flex flex-wrap gap-2 align-items-center">
+            <select id="schoolDepartment" class="form-select" style="max-width: 28rem">
+              <option value="">{{#i18n}}school.admin.chooseDepartment{{/i18n}}</option>
+              {{#departments}}
+              <option value="{{code}}"{{#selected}} selected{{/selected}}>{{label}}</option>
+              {{/departments}}
+            </select>
+            <button type="button" id="schoolLoadDeptBtn" class="btn btn-primary">{{#i18n}}school.admin.loadDepartment{{/i18n}}</button>
+          </div>
+          <div class="form-text">{{#i18n}}school.admin.loadDepartmentHint{{/i18n}}</div>
+          <div id="schoolImportStatus" class="form-text text-body-secondary d-none" aria-live="polite"></div>
+        </div>
+
+        <details class="mb-4">
+          <summary class="mb-2">{{#i18n}}school.admin.importManual{{/i18n}}</summary>
+          <form method="post" action="{{contextPath}}/school-admin/import-opendata" class="mb-3">
+            <button type="submit" class="btn btn-outline-secondary btn-sm">{{#i18n}}school.admin.importOpenData{{/i18n}}</button>
+            <div class="form-text">{{#i18n}}school.admin.importOpenDataHint{{/i18n}}</div>
+          </form>
+          <label class="form-label" for="schoolFile">{{#i18n}}school.admin.import{{/i18n}}</label>
+          <div class="d-flex gap-2 align-items-center">
+            <input id="schoolFile" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="form-control">
+            <button type="button" id="schoolImportBtn" class="btn btn-outline-primary">{{#i18n}}action.upload{{/i18n}}</button>
+          </div>
+          <div class="form-text">{{#i18n}}school.admin.importHint{{/i18n}}</div>
+        </details>
+        <script>
+        (function () {
+          var select = document.getElementById('schoolDepartment');
+          var loadBtn = document.getElementById('schoolLoadDeptBtn');
+          var status = document.getElementById('schoolImportStatus');
+          var contextPath = '{{contextPath}}';
+
+          function setStatus(text) {
+            if (!status) return;
+            status.textContent = text || '';
+            status.classList.toggle('d-none', !text);
+          }
+
+          function loadDepartment(force) {
+            if (!select || !select.value) return;
+            var dept = select.value;
+            if (loadBtn) loadBtn.disabled = true;
+            select.disabled = true;
+            setStatus("{{#i18n}}school.admin.importingDepartment{{/i18n}}".replace('{0}', dept));
+            var url = contextPath + '/school/ensure-department?department=' + encodeURIComponent(dept);
+            if (force) url += '&force=true';
+            fetch(url, { method: 'POST' })
+              .then(function (r) {
+                if (!r.ok) throw new Error('ensure failed');
+                return r.json();
+              })
+              .then(function (data) {
+                window.location = contextPath + '/school-admin?department=' + encodeURIComponent(data.department)
+                  + '&imported=' + encodeURIComponent(data.imported);
+              })
+              .catch(function () {
+                if (loadBtn) loadBtn.disabled = false;
+                select.disabled = false;
+                setStatus("{{#i18n}}school.admin.error.failed{{/i18n}}");
+              });
+          }
+
+          if (select) {
+            select.addEventListener('change', function () {
+              if (select.value) loadDepartment(false);
+            });
+          }
+          if (loadBtn) {
+            loadBtn.addEventListener('click', function () {
+              loadDepartment(true);
+            });
+          }
+
+          var input = document.getElementById('schoolFile');
+          var btn = document.getElementById('schoolImportBtn');
+          if (!input || !btn) return;
+          btn.addEventListener('click', function () {
+            if (!input.files || !input.files[0]) return;
+            var file = input.files[0];
+            var name = (file.name || '').toLowerCase();
+            var type = name.endsWith('.xlsx')
+              ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+              : (file.type || 'text/csv');
+            btn.disabled = true;
+            setStatus("{{#i18n}}school.admin.importing{{/i18n}}");
+            fetch(contextPath + '/school-admin/import', {
+              method: 'POST',
+              headers: { 'Content-Type': type },
+              body: file,
+              redirect: 'follow'
+            }).then(function (r) {
+              if (r.redirected && r.url) {
+                window.location = r.url;
+                return;
+              }
+              if (r.ok) {
+                window.location.reload();
+                return;
+              }
+              throw new Error('import failed');
+            }).catch(function () {
+              btn.disabled = false;
+              setStatus("{{#i18n}}school.admin.error.failed{{/i18n}}");
+            });
+          });
+        })();
+        </script>
+        <table class="table table-striped align-middle mb-0">
+          <thead>
+            <tr>
+              <th>UAI</th>
+              <th>{{#i18n}}label.name{{/i18n}}</th>
+              <th>{{#i18n}}school.commune{{/i18n}}</th>
+              <th>{{#i18n}}event.schoolDepartment{{/i18n}}</th>
+              <th>{{#i18n}}event.schoolType{{/i18n}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#schools}}
+            <tr>
+              <td>{{uai}}</td>
+              <td>{{name}}</td>
+              <td>{{commune}}</td>
+              <td>{{codeDepartement}}</td>
+              <td>{{typeEtablissement}}</td>
+            </tr>
+            {{/schools}}
+          </tbody>
+        </table>
+      </div>
+    {{> platform/adminShellEnd}}
+  </body>
+</html>

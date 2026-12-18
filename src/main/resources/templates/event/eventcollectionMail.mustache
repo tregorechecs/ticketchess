@@ -7,8 +7,7 @@
 
 <body class="d-flex flex-column min-vh-100 bg-chess-overlay">
 
-{{> platform/menubar}}
-    <main class="container flex-fill mt-3">
+{{> platform/adminShellStart}}
       <nav aria-label="breadcrumb" class="mb-3 mt-3">
         <ol class="breadcrumb bg-body rounded px-3 py-2 mb-0">
           <li class="breadcrumb-item"><a href="{{contextPath}}/">{{#i18n}}breadcrumb.home{{/i18n}}</a></li>
@@ -74,8 +73,7 @@
           </div>
         </form>
       </div>
-    </main>
-{{> platform/footer}}
+    {{> platform/adminShellEnd}}
 <script>
 (function () {
   var bodyEl = document.getElementById('body');

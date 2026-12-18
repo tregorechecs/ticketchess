@@ -1,8 +1,7 @@
 {{> platform/head}}
 <html>
   <body class="d-flex flex-column min-vh-100 bg-chess-overlay">
-    {{> platform/menubar}}
-    <main class="container flex-fill mt-3">
+    {{> platform/adminShellStart}}
       <nav aria-label="breadcrumb" class="admin-breadcrumb mb-3">
         <ol class="breadcrumb bg-body rounded px-3 py-2 mb-0">
           <li class="breadcrumb-item"><a href="{{contextPath}}/">{{#i18n}}breadcrumb.home{{/i18n}}</a></li>
@@ -66,7 +65,7 @@
               {{#playerRows}}
                 <tr>
                   <td>{{rowNumber}}</td>
-                  <td class="d-none d-md-table-cell"><a href="{{contextPath}}/customplayer/{{id}}">{{id}}</a></td>
+                  <td class="d-none d-md-table-cell"><a href="{{contextPath}}/customplayer/{{id}}">{{licence}}</a></td>
                   <td><a href="{{contextPath}}/customplayer/{{id}}">{{name}} {{firstname}}</a></td>
                   <td class="d-none d-md-table-cell">{{birthDate}}</td>
                   <td>{{rating}}</td>
@@ -76,7 +75,6 @@
           </tbody>
         </table>
       </div>
-    </main>
-    {{> platform/footer}}
+    {{> platform/adminShellEnd}}
   </body>
 </html>

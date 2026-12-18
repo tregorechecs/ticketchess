@@ -5,8 +5,7 @@
 
 
 <body class="d-flex flex-column min-vh-100 bg-chess-overlay">
-{{> platform/menubar}}
-<main class="container flex-fill mt-3">
+{{> platform/adminShellStart}}
   <div class="bg-body p-3 rounded mb-3">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
       <div>
@@ -100,8 +99,7 @@
       </div>
     </div>
   </div>
-</main>
-{{> platform/footer}}
+{{> platform/adminShellEnd}}
 
 <script type="application/json" id="desk-bootstrap">{{{eventsJson}}}</script>
 <script>

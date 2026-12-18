@@ -78,7 +78,43 @@ public abstract class PlaywrightBaseTest {
         Locator bouton = page.locator("#googleauth");
         assertTrue(bouton.isVisible());
         bouton.click();
+        completeAuthSimLogin(page);
+    }
+
+    /** Finish the auth-sim user picker as the seeded admin ({@code auth.USER_EMAIL}). */
+    protected void completeAuthSimLogin(Page page) {
+        Locator userLink = page.locator("a[href*='email=test%40test.com']");
+        userLink.waitFor();
+        // Avoid Playwright hanging on "scheduled navigations" after the auth-sim redirect chain.
+        // Resolve relative hrefs against the current origin (needed for multi-org hosts).
+        String href = userLink.getAttribute("href");
+        if (href == null || href.isBlank()) {
+            throw new IllegalStateException("auth-sim user link has no href");
+        }
+        page.navigate(resolveUrl(page.url(), href));
         page.waitForSelector("#navbarDropdown");
+    }
+
+    protected static String resolveUrl(String currentUrl, String href) {
+        if (href.startsWith("http://") || href.startsWith("https://")) {
+            return href;
+        }
+        try {
+            java.net.URI base = java.net.URI.create(currentUrl);
+            String origin = base.getScheme() + "://" + base.getAuthority();
+            return origin + (href.startsWith("/") ? href : "/" + href);
+        } catch (IllegalArgumentException e) {
+            return BASE_URL + (href.startsWith("/") ? href : "/" + href);
+        }
+    }
+
+    protected void openUserMenu(Page page) {
+        page.locator("#navbarDropdown").click();
+    }
+
+    protected void clickUserMenuItem(Page page, String itemSelector) {
+        openUserMenu(page);
+        page.locator(itemSelector).click();
     }
 
     protected String getBaseUrl(String url) {

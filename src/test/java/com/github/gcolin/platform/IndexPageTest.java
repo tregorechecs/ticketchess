@@ -32,6 +32,7 @@ public class IndexPageTest extends PlaywrightBaseTest {
         Locator bouton = page.locator("#googleauth");
         assertTrue(bouton.isVisible());
         bouton.click();
+        completeAuthSimLogin(page);
 
         String urlActuelle = page.url();
         assertTrue(urlActuelle.contains(BASE_URL), "L'URL doit contenir");
@@ -40,7 +41,7 @@ public class IndexPageTest extends PlaywrightBaseTest {
 
         assertTrue(name.textContent().contains("Test"));
 
-        name.click();
+        openUserMenu(page);
         Locator logout = page.locator("#logout");
         assertTrue(logout.isVisible());
         logout.click();

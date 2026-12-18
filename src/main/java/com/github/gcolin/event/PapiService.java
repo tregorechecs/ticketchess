@@ -96,12 +96,19 @@ public class PapiService {
                 row.put("FideTitre", truncate(player.getFideTitre().trim(), 2));
             }
 
-            row.put("ClubRef", parseClubRef(player.getClubRef()));
-            if (player.getClubRef() != null && !player.getClubRef().isEmpty()) {
-                Club club = luceneDb.searchClub(player.getClubRef());
-                if (club != null) {
-                    row.put("Club", truncate(club.getNom(), 80));
-                    row.put("Ligue", truncate(club.getLigue(), 3));
+            if (event.getEventType() == EventType.SCOLAIRE
+                    && player.getSchoolName() != null
+                    && !player.getSchoolName().isBlank()) {
+                row.put("ClubRef", 0);
+                row.put("Club", truncate(player.getSchoolName(), 80));
+            } else {
+                row.put("ClubRef", parseClubRef(player.getClubRef()));
+                if (player.getClubRef() != null && !player.getClubRef().isEmpty()) {
+                    Club club = luceneDb.searchClub(player.getClubRef());
+                    if (club != null) {
+                        row.put("Club", truncate(club.getNom(), 80));
+                        row.put("Ligue", truncate(club.getLigue(), 3));
+                    }
                 }
             }
 
@@ -280,13 +287,13 @@ public class PapiService {
         }
         return switch (eventType) {
             case STANDARD -> "Elo";
-            case RAPID -> "Rapide";
+            case RAPID, SCOLAIRE -> "Rapide";
             case BLITZ -> "Blitz";
         };
     }
 
     private String tournamentRating(DisplayPlayer player, EventType eventType) {
-        if (eventType == EventType.RAPID) {
+        if (eventType == EventType.RAPID || eventType == EventType.SCOLAIRE) {
             return player.getRapidRating();
         }
         if (eventType == EventType.BLITZ) {
@@ -310,7 +317,7 @@ public class PapiService {
     }
 
     private EloCadence toEloCadence(EventType eventType) {
-        if (eventType == EventType.RAPID) {
+        if (eventType == EventType.RAPID || eventType == EventType.SCOLAIRE) {
             return EloCadence.RAPID;
         }
         if (eventType == EventType.BLITZ) {

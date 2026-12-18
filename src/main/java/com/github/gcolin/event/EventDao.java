@@ -431,7 +431,7 @@ public class EventDao extends AbstractDao<Event> {
         }
     }
 
-    private static DisplayPlayer finalizeDisplayPlayer(
+    private DisplayPlayer finalizeDisplayPlayer(
             DisplayPlayer player, PlayerSubscription sub, Event event, IPlayer source) {
         player.setStatus(sub.getStatus());
         player.setAttendanceAt(sub.getAttendanceAt());
@@ -444,7 +444,28 @@ public class EventDao extends AbstractDao<Event> {
         if (player.getFederation() == null || player.getFederation().isBlank()) {
             player.setFederation("FRA");
         }
+        attachSchool(player, sub.getSchoolId(), event);
         return player;
+    }
+
+    private void attachSchool(DisplayPlayer player, Integer schoolId, Event event) {
+        if (schoolId == null) {
+            return;
+        }
+        player.setSchoolId(schoolId);
+        try {
+            com.github.gcolin.school.School school =
+                    com.github.gcolin.platform.RequestContext.require().schoolDao().find(schoolId);
+            if (school != null) {
+                player.setSchoolName(school.getName());
+                player.setSchoolUai(school.getUai());
+                if (event != null && event.getEventType() == EventType.SCOLAIRE) {
+                    player.setClub(school.getName());
+                }
+            }
+        } catch (IllegalStateException ignored) {
+            // unit tests without RequestContext
+        }
     }
 
     private static DisplayPlayer placeholderPlayer(PlayerSubscription sub) {
@@ -487,7 +508,9 @@ public class EventDao extends AbstractDao<Event> {
             String rondesStr,
             String cadence,
             String pairing,
-            String eventMaxSubscriptionsStr) {
+            String eventMaxSubscriptionsStr,
+            String schoolDepartment,
+            String schoolType) {
         Event event = id != null ? find(id) : null;
         if (event == null) {
             event = new Event();
@@ -499,8 +522,13 @@ public class EventDao extends AbstractDao<Event> {
         event.setEndDate(endDateLocal.atStartOfDay());
         event.setStatus(EventStatus.valueOf(status));
         event.setEventType(EventType.valueOf(eventType));
-        event.setPriceCents(Math.round(Double.parseDouble(price) * 100d));
-        event.setYoungPriceCents(Math.round(Double.parseDouble(youngprice) * 100d));
+        if (event.getEventType() == EventType.SCOLAIRE) {
+            event.setPriceCents(0L);
+            event.setYoungPriceCents(0L);
+        } else {
+            event.setPriceCents(Math.round(Double.parseDouble(price) * 100d));
+            event.setYoungPriceCents(Math.round(Double.parseDouble(youngprice) * 100d));
+        }
         if (rondesStr != null && !rondesStr.isEmpty()) {
             // Rondes now saved via EventOptionType.ROUNDS
         }
@@ -527,6 +555,19 @@ public class EventDao extends AbstractDao<Event> {
                 event.getId(),
                 EventOptionType.MAX_SUBSCRIPTIONS,
                 eventMaxSubscriptionsStr != null ? eventMaxSubscriptionsStr : "");
+        if (event.getEventType() == EventType.SCOLAIRE) {
+            eventOptionDao.get().setOption(
+                    event.getId(),
+                    EventOptionType.SCHOOL_DEPARTMENT,
+                    schoolDepartment != null ? schoolDepartment.trim() : "");
+            eventOptionDao.get().setOption(
+                    event.getId(),
+                    EventOptionType.SCHOOL_TYPE,
+                    schoolType != null ? schoolType.trim() : "");
+        } else {
+            eventOptionDao.get().setOption(event.getId(), EventOptionType.SCHOOL_DEPARTMENT, "");
+            eventOptionDao.get().setOption(event.getId(), EventOptionType.SCHOOL_TYPE, "");
+        }
         return event.getId();
     }
 

@@ -51,7 +51,6 @@ public class RegisterCustomChildToEventTest extends RegisterToEventTest {
         urlActuelle = page.url();
         assertEquals(BASE_URL + "/event/1", getBaseUrl(urlActuelle));
 
-        Locator myevents = page.locator("#myevents");
-        myevents.click();
+        clickUserMenuItem(page, "#myevents");
     }
 }

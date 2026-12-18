@@ -2,8 +2,7 @@
 <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
 <html>
 <body class="d-flex flex-column min-vh-100 bg-chess-overlay">
-  {{> platform/menubar}}
-  <main class="container flex-fill mt-3">
+  {{> platform/adminShellStart}}
     <nav aria-label="breadcrumb" class="mb-3">
       <ol class="breadcrumb bg-body rounded px-3 py-2 mb-0">
         <li class="breadcrumb-item"><a href="{{contextPath}}/">{{#i18n}}breadcrumb.home{{/i18n}}</a></li>
@@ -133,7 +132,6 @@
       </div>
     </div>
     {{/hasUnknownPaymentPlayers}}
-  </main>
-  {{> platform/footer}}
+  {{> platform/adminShellEnd}}
 </body>
 </html>

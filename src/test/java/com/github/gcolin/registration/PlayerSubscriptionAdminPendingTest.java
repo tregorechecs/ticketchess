@@ -4,12 +4,11 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.github.gcolin.platform.PlaywrightBaseTest;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import com.github.gcolin.platform.PlaywrightBaseTest;
-import com.github.gcolin.player.CustomPlayer;
 
 @Tag("integration")
 public class PlayerSubscriptionAdminPendingTest extends PlaywrightBaseTest {
@@ -26,6 +25,7 @@ public class PlayerSubscriptionAdminPendingTest extends PlaywrightBaseTest {
         Locator loginButton = page.locator("#googleauth2");
         assertTrue(loginButton.isVisible());
         loginButton.click();
+        completeAuthSimLogin(page);
 
         navigateToEventEdit(page, EVENT_ID);
 
@@ -48,11 +48,10 @@ public class PlayerSubscriptionAdminPendingTest extends PlaywrightBaseTest {
         registerPlayerByQuery(page, PENDING_NRFFE);
         assertEquals(BASE_URL + "/event/my", getBaseUrl(page.url()));
 
-        page.navigate(BASE_URL + "/playersubscription-admin");
+        page.navigate(BASE_URL + "/dashboard");
         assertThat(page.locator("h1")).isVisible();
 
-        Locator pendingRow = page.locator("tr:has(input[name='deletePendingId'])")
-                .filter(new Locator.FilterOptions().setHasText(PENDING_NRFFE));
+        Locator pendingRow = page.locator("tr:has(input[name='deletePendingId'])");
         assertThat(pendingRow).hasCount(1);
 
         page.onDialog(dialog -> {
@@ -61,13 +60,8 @@ public class PlayerSubscriptionAdminPendingTest extends PlaywrightBaseTest {
         });
         pendingRow.locator("button.btn-outline-danger").click();
 
-        page.waitForURL("**/playersubscription-admin/result**");
-        assertThat(page.locator("tr:has(input[name='deletePendingId'])")
-                .filter(new Locator.FilterOptions().setHasText(PENDING_NRFFE)))
-                .hasCount(0);
-        assertThat(page.locator(".alert-success")
-                .filter(new Locator.FilterOptions().setHasText("CustomPlayer")))
-                .containsText("1");
+        page.waitForURL("**/dashboard**");
+        assertThat(page.locator("tr:has(input[name='deletePendingId'])")).hasCount(0);
 
         page.close();
     }

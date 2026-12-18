@@ -1,6 +1,7 @@
 package com.github.gcolin.event;
 
 import com.github.gcolin.platform.Messages;
+import com.github.gcolin.platform.RequestContext;
 import com.github.gcolin.platform.ServiceUtils;
 import com.github.gcolin.player.DisplayPlayer;
 import com.github.gcolin.registration.PlayerSubscriptionStatus;
@@ -29,6 +30,7 @@ public final class EventMustacheEnricher {
 
         model.put("eventIsActive", event.getStatus() == EventStatus.ACTIVE);
         model.put("eventNotFree", !event.isFree());
+        model.put("eventIsScolaire", event.getEventType() == EventType.SCOLAIRE);
 
         if (event.getFfeId() != null && !event.getFfeId().isBlank()) {
             model.put("eventHasFfeId", true);
@@ -123,6 +125,26 @@ public final class EventMustacheEnricher {
         model.put("eventTypeIsSTANDARD", eventType == EventType.STANDARD);
         model.put("eventTypeIsRAPID", eventType == EventType.RAPID);
         model.put("eventTypeIsBLITZ", eventType == EventType.BLITZ);
+        model.put("eventTypeIsSCOLAIRE", eventType == EventType.SCOLAIRE);
+
+        String schoolDepartment = eventOptions.getOrDefault(EventOptionType.SCHOOL_DEPARTMENT.name(), "");
+        String schoolType = eventOptions.getOrDefault(EventOptionType.SCHOOL_TYPE.name(), "");
+        String normalizedDepartment = com.github.gcolin.school.SchoolDao.normalizeDepartment(schoolDepartment);
+        model.put("schoolDepartmentValue", normalizedDepartment != null ? normalizedDepartment : "");
+        model.put("schoolTypeValue", schoolType);
+        model.put("schoolTypeIsEcole", "Ecole".equalsIgnoreCase(schoolType));
+        model.put("schoolTypeIsCollege", "College".equalsIgnoreCase(schoolType));
+        model.put("schoolTypeIsLycee", "Lycee".equalsIgnoreCase(schoolType));
+        java.util.List<java.util.Map<String, String>> schoolDepartments =
+                com.github.gcolin.school.SchoolDepartments.options();
+        if (normalizedDepartment != null && !normalizedDepartment.isBlank()) {
+            for (java.util.Map<String, String> opt : schoolDepartments) {
+                if (normalizedDepartment.equals(opt.get("code"))) {
+                    opt.put("selected", "true");
+                }
+            }
+        }
+        model.put("schoolDepartments", schoolDepartments);
 
         EventStatus status = event.getStatus();
         model.put("eventStatusIsDRAFT", status == EventStatus.DRAFT);
@@ -180,6 +202,24 @@ public final class EventMustacheEnricher {
             return;
         }
         model.put("eventNotFree", !event.isFree());
+        boolean scolaire = event.getEventType() == EventType.SCOLAIRE;
+        model.put("eventIsScolaire", scolaire);
+        String schoolDepartment = "";
+        String schoolType = "";
+        if (scolaire && event.getId() != null) {
+            try {
+                schoolDepartment = nullToEmpty(RequestContext.require()
+                        .eventOptionDao()
+                        .findOptionValue(event.getId(), EventOptionType.SCHOOL_DEPARTMENT));
+                schoolType = nullToEmpty(RequestContext.require()
+                        .eventOptionDao()
+                        .findOptionValue(event.getId(), EventOptionType.SCHOOL_TYPE));
+            } catch (IllegalStateException ignored) {
+                // unit tests without RequestContext
+            }
+        }
+        model.put("schoolDepartmentValue", schoolDepartment);
+        model.put("schoolTypeValue", schoolType);
 
         boolean registrationClosed = Boolean.TRUE.equals(model.get("registrationClosed"));
         model.put("selectActionKey", registrationClosed ? "action.joinPendingQueue" : "action.select");
@@ -192,7 +232,7 @@ public final class EventMustacheEnricher {
             model.put("showNoPlayer", players.isEmpty());
             List<Map<String, Object>> rows = new ArrayList<>();
             for (DisplayPlayer pl : players) {
-                rows.add(toRegisterPlayerRow(pl));
+                rows.add(toRegisterPlayerRow(pl, scolaire));
             }
             model.put("players", rows);
         }
@@ -203,11 +243,15 @@ public final class EventMustacheEnricher {
         model.put("hasFavoritePlayers", !favorites.isEmpty());
         List<Map<String, Object>> favoriteRows = new ArrayList<>();
         for (DisplayPlayer pl : favorites) {
-            Map<String, Object> row = toRegisterPlayerRow(pl);
+            Map<String, Object> row = toRegisterPlayerRow(pl, scolaire);
             row.put("nrffeId", pl.getNrffeId());
             favoriteRows.add(row);
         }
         model.put("favoritePlayers", favoriteRows);
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 
     public static void enrichMyEventsPage(Map<String, Object> model, Messages messages) {
@@ -259,7 +303,7 @@ public final class EventMustacheEnricher {
             row.put("name", event.getName());
             row.put(
                     "startDateDisplay",
-                    event.getStartDateAsDate() != null ? event.getStartDateAsDate().toString() : "");
+                    event.getStartDate() != null ? messages.formatDate(event.getStartDate()) : "");
             if (event.getEventType() != null) {
                 row.put("eventTypeMessageKey", "type." + event.getEventType().name());
             }
@@ -339,7 +383,7 @@ public final class EventMustacheEnricher {
         return row;
     }
 
-    private static Map<String, Object> toRegisterPlayerRow(DisplayPlayer pl) {
+    private static Map<String, Object> toRegisterPlayerRow(DisplayPlayer pl, boolean scolaire) {
         Map<String, Object> row = basePlayerRow(pl);
         row.put(
                 "price",
@@ -347,6 +391,28 @@ public final class EventMustacheEnricher {
         if (pl.getFideTitre() != null) {
             row.put("fideTitre", pl.getFideTitre());
             row.put("fideTitreMessageKey", "fidetitre." + pl.getFideTitre());
+        }
+        if (scolaire) {
+            Integer preferredSchoolId = null;
+            String preferredSchoolLabel = "";
+            try {
+                String licence = pl.getLicence() != null ? pl.getLicence() : pl.getNrffe();
+                if (licence != null && !licence.isBlank()) {
+                    var mapping = RequestContext.require().licenceSchoolDao().findByNrffe(licence);
+                    if (mapping != null && mapping.getSchoolId() != null) {
+                        preferredSchoolId = mapping.getSchoolId();
+                        var school = RequestContext.require().schoolDao().find(preferredSchoolId);
+                        if (school != null) {
+                            preferredSchoolLabel = school.displayLabel();
+                        }
+                    }
+                }
+            } catch (IllegalStateException ignored) {
+                // unit tests without RequestContext
+            }
+            row.put("preferredSchoolId", preferredSchoolId == null ? "" : preferredSchoolId);
+            row.put("preferredSchoolLabel", preferredSchoolLabel);
+            row.put("hasPreferredSchool", preferredSchoolId != null);
         }
         return row;
     }

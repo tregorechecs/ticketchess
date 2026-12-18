@@ -30,6 +30,9 @@ class StatisticsMustacheEnricherTest {
 
         StatisticsMustacheEnricher.enrichDashboard(model, new Messages(Locale.FRANCE));
 
+        assertEquals("10.00", model.get("totalPaymentsFormatted"));
+        assertEquals("2.00", model.get("unpaidToCollectFormatted"));
+
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> topRows = (List<Map<String, Object>>) model.get("topEvents");
         assertEquals(1, topRows.size());

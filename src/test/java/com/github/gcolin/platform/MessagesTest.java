@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,20 @@ class MessagesTest {
     void formatDateShouldReturnEmptyStringForNull() {
         Messages msg = new Messages(Locale.FRENCH);
         assertEquals("", msg.formatDate((LocalDate) null));
+    }
+
+    @Test
+    void formatDateTimeShouldUseFrenchLocale() {
+        Messages msg = new Messages(Locale.FRENCH);
+        assertEquals(
+                "15/01/2026 10:30",
+                msg.formatDateTime(LocalDateTime.of(2026, 1, 15, 10, 30)));
+    }
+
+    @Test
+    void formatDateTimeShouldReturnEmptyStringForNull() {
+        Messages msg = new Messages(Locale.FRENCH);
+        assertEquals("", msg.formatDateTime(null));
     }
 
     @Test
